@@ -573,6 +573,38 @@ function parseSplitwise(text){
 function groupOf(origin){ return S.groups.find(g => g.origin === origin); }
 // un grupo puede tener otros prefijos (aliases) si lo renombraron en Splitwise ("casa-vieja" -> "casa")
 function groupForPrefix(prefix){ return S.groups.find(g => g.prefix === prefix) || S.groups.find(g => (g.aliases || []).includes(prefix)); }
+
+/* CSV compartidos desde el celular: Splitwise les pone nombres sin el grupo ni la fecha
+   ("Export de Splitwise pour 4B205" en Android, sin .csv; "Splitwise expenses Nov 29.csv" en iPhone).
+   Esos se reconocen por el contenido, se pregunta grupo y fecha, y se renombran como grupo_fecha_export.csv */
+const swSlug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const isSplitwiseFile = name => /\.csv$/i.test(name) || /splitwise/i.test(name);
+const needsRename = name => isSplitwiseFile(name) && !/_export[^/]*\.csv$/i.test(name) && (/splitwise/i.test(name) || !/\.csv$/i.test(name));
+// "Export de Splitwise pour 4B205" / "Splitwise export for Casa" -> "4B205" / "Casa"
+const groupHintFromName = name => (String(name).replace(/\.csv$/i, '').match(/\b(?:pour|for|para|für|fur|per|voor|de)\s+(?!splitwise\b)(.+)$/i)?.[1] || '').trim();
+// fecha de la fila "Solde total" / "Total balance" (es el día en que se exportó)
+function exportDateOf(text){
+  let d = '';
+  for (const r of parseCSV(text)){ const [date, , , cost] = r.map(x => (x ?? '').trim()); if (/^\d{4}-\d{2}-\d{2}$/.test(date) && isNaN(parseFloat(cost))) d = date; }
+  return d;
+}
+// qué grupo ya cargado se parece más al archivo: cuántos de sus gastos están en el CSV
+function guessGroupByContent(parsed){
+  const keys = new Set(parsed.rows.map(r => r.key)), have = {}, hit = {};
+  for (const e of S.expenses){
+    if (!groupOf(e.origin)) continue;
+    have[e.origin] = (have[e.origin] || 0) + 1;
+    if (keys.has(e.id.slice(e.origin.length + 1))) hit[e.origin] = (hit[e.origin] || 0) + 1;
+  }
+  let best = null;
+  for (const [o, n] of Object.entries(hit)){
+    const score = n / Math.max(1, Math.min(have[o], parsed.rows.length));
+    if (!best || score > best.score) best = { g: groupOf(o), score, hits: n, have: have[o] };
+  }
+  return best;
+}
+const overlapWith = (g, parsed) => { const k = new Set(parsed.rows.map(r => r.key)), mine = S.expenses.filter(e => e.origin === g.origin);
+  return { have: mine.length, hits: mine.filter(e => k.has(e.id.slice(g.origin.length + 1))).length }; };
 const maxDateOf = origin => S.expenses.filter(e => e.origin === origin).reduce((a, e) => e.date > a ? e.date : a, '');
 
 /* Une dos grupos que en realidad son el mismo. Cada CSV trae el historial completo, así que se quedan
@@ -3254,7 +3286,7 @@ function renderImportar(main){
         <span class="imp-ico">⬆️</span>
         <b>${TOUCH ? 'Tocá para elegir los CSV' : 'Arrastrá acá los CSV'}</b>
         <span class="muted small">${TOUCH ? 'Podés elegir varios a la vez' : 'o hacé clic para elegirlos · podés subir varios a la vez'}</span>
-        <input type="file" id="fileIn" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" multiple hidden>
+        <input type="file" id="fileIn" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel,text/plain,application/octet-stream" multiple hidden>
       </label>
       <p class="small muted" style="margin:10px 0 0">${saveNote}</p>
       <details class="imp-help"><summary>¿Cómo descargo el CSV de Splitwise?</summary>
@@ -3263,6 +3295,12 @@ function renderImportar(main){
           <li>Entrá a la configuración del grupo (⚙️).</li>
           <li>Tocá <b>Exportar como hoja de cálculo</b> (o "Export as spreadsheet"). Se descarga un archivo <code>.csv</code>.</li>
           <li>Subilo acá. Si es de un grupo nuevo, la app te pregunta si es del depto o un viaje.</li>
+        </ol></details>
+      <details class="imp-help"><summary>¿Y desde el celular?</summary>
+        <ol>
+          <li>En Splitwise, exportá el grupo y elegí <b>Compartir → Drive</b>.</li>
+          <li>Guardalo en la carpeta <b>${esc(dirHandle?.name || 'data')}</b>, sin cambiarle el nombre.</li>
+          <li>Abrí esta app (o tocá <b>Buscar CSV nuevos</b>): te pregunta de qué grupo es y qué día lo exportaste, y lo renombra para la próxima.</li>
         </ol></details>
       <details class="imp-help"><summary>¿Qué pasa al importar?</summary>
         <ul>
@@ -3295,7 +3333,7 @@ function renderImportar(main){
   inp.onchange = () => { importFiles([...inp.files]); inp.value = ''; };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); importFiles([...e.dataTransfer.files].filter(f => /\.csv$/i.test(f.name))); };
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); importFiles([...e.dataTransfer.files].filter(f => isSplitwiseFile(f.name))); };
   $('#impSync') && ($('#impSync').onclick = async () => { await syncData(); await syncFolder(true); render(); });
   $('#impReconnect') && ($('#impReconnect').onclick = reconnectFolder);
   $('#impConnect') && ($('#impConnect').onclick = connectFolder);
@@ -3306,11 +3344,17 @@ async function importFiles(files){
   for (const file of files){
     try {
       const text = await file.text(), entry = { name: file.name, text, parsed: parseSplitwise(text), mod: file.lastModified };
+      // nombre genérico (compartido desde el celular): se pregunta grupo y fecha, y se guarda con el nombre normal
+      if (needsRename(file.name)){
+        const ans = await askFileGroup(file.name, entry.parsed, text);
+        if (!ans) continue;
+        entry.name = ans.newName;
+      }
       // el CSV también se guarda en la carpeta data (Google Drive o la de la compu): queda igual que si lo tirabas en la carpeta
       if (dirHandle && dirOk){
-        try { const fh = await dirHandle.getFileHandle(file.name, { create: true }), w = await fh.createWritable(); await w.write(text); await w.close();
+        try { const fh = await dirHandle.getFileHandle(entry.name, { create: true }), w = await fh.createWritable(); await w.write(text); await w.close();
               entry.mod = (await fh.getFile()).lastModified; }
-        catch(e){ toast(`${file.name}: no se pudo guardar en la carpeta (${e.message}); se importa igual`); }
+        catch(e){ toast(`${entry.name}: no se pudo guardar en la carpeta (${e.message}); se importa igual`); }
       }
       entries.push(entry);
     }
@@ -3405,6 +3449,82 @@ function askMembers(filename, parsed){
     dlg.showModal();
   });
 }
+/* CSV con nombre genérico (compartido desde el celular): de qué grupo es y de qué día.
+   Devuelve { g, newName } o null si se saltea. */
+function askFileGroup(filename, parsed, text){
+  return new Promise(resolve => {
+    const hint = groupHintFromName(filename), byName = hint ? groupForPrefix(swSlug(hint)) : null;
+    const guess = guessGroupByContent(parsed), pre = byName || (guess && guess.score >= .5 ? guess.g : null);
+    const dates = parsed.rows.map(r => r.date).sort(), last = dates[dates.length - 1] || '';
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const exp = exportDateOf(text) || last || today;
+    const day = d => new Date(d + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+    const why = g => g === byName ? 'por el nombre del archivo' : guess && g === guess.g ? `${guess.hits} de sus ${guess.have} gastos están en el archivo` : '';
+    const dlg = $('#dlg');
+    dlg.innerHTML = `<form method="dialog"><h3>Archivo de Splitwise</h3>
+      <p class="muted small">${esc(filename)}<br>${parsed.rows.length} gasto${parsed.rows.length !== 1 ? 's' : ''}${dates.length ? ` · del ${day(dates[0])} al ${day(last)}` : ''}<br>
+      Miembros: ${parsed.memberCols.map(m => m.person ? `<b>${esc(m.name)}</b>` : esc(m.name)).join(', ')}</p>
+      <div class="field"><label>¿De qué grupo es?</label>
+        <select name="grp">${S.groups.slice().sort((a, b) => a.origin.localeCompare(b.origin)).map(g => `<option value="${esc(g.origin)}" ${pre === g ? 'selected' : ''}>${esc(g.origin)}</option>`).join('')}
+        <option value="" ${pre ? '' : 'selected'}>Un grupo nuevo</option></select>
+        <div class="small muted" id="fgWhy"></div></div>
+      <div id="fgNew">
+        <div class="field"><label>Nombre del grupo en Splitwise</label><input name="sw" value="${esc(hint)}" placeholder="ej. Lisboa"></div>
+        <div class="field"><label>¿Es un viaje? (todo va a la categoría Viajes)</label>
+          <select name="trip"><option value="1">Sí, es un viaje</option><option value="0" ${S.groups.some(g => !g.trip) ? '' : 'selected'}>No, gastos normales</option></select></div>
+      </div>
+      <div class="field"><label>¿Qué día lo exportaste?</label><input type="date" name="date" value="${exp}" max="${today}" required>
+        <div class="small muted">${exportDateOf(text) ? 'Sale de la fila "total" del archivo' : 'Revisala: el archivo no la trae'}. Sirve para saber cuál es el archivo más nuevo del grupo.</div></div>
+      <p class="small muted" id="fgName"></p>
+      <div class="row" style="justify-content:flex-end"><button class="btn sec" value="cancel" formnovalidate>Saltear</button><button class="btn" value="ok">Importar</button></div></form>`;
+    const q = s => dlg.querySelector(`[name=${s}]`);
+    const target = () => q('grp').value ? groupOf(q('grp').value) : null;
+    const prefixNow = () => target()?.prefix || swSlug(q('sw').value) || 'grupo';
+    const upd = () => {
+      const g = target();
+      $('#fgNew').style.display = g ? 'none' : '';
+      $('#fgWhy').textContent = g ? why(g) : '';
+      $('#fgName').innerHTML = `Se guarda en la carpeta como <code>${esc(prefixNow())}_${esc(q('date').value || exp)}_export.csv</code>, así la próxima vez ya se reconoce.`;
+    };
+    q('grp').onchange = q('sw').oninput = q('date').oninput = upd; upd();
+    whenClosed(dlg, v => {
+      if (v !== 'ok') return resolve(null);
+      let g = target();
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(q('date').value) ? q('date').value : exp;
+      if (g){
+        // el CSV reemplaza todos los gastos del grupo: si casi no coincide, se confirma
+        const o = overlapWith(g, parsed);
+        if (o.have >= 5 && o.hits / o.have < .3 &&
+            !confirm(`Este archivo casi no coincide con "${g.origin}" (${o.hits} de ${o.have} gastos). Si seguís, sus ${o.have} gastos se reemplazan por los ${parsed.rows.length} del archivo. ¿Seguro que es ese grupo?`)) return resolve(null);
+      } else {
+        const name = q('sw').value.trim() || hint || 'Grupo', prefix = swSlug(name) || 'grupo';
+        g = groupForPrefix(prefix);
+        if (!g){
+          const trip = q('trip').value === '1', pretty = name.replace(/\b\w/g, c => c.toUpperCase());
+          g = { prefix, origin: (trip ? 'Viaje - ' : '') + pretty, trip };
+          S.groups = S.groups.filter(x => x.origin !== g.origin);
+          S.groups.push(g);
+        }
+      }
+      resolve({ g, newName: `${g.prefix}_${date}_export.csv` });
+    });
+    dlg.showModal();
+  });
+}
+// deja el archivo con el nombre normal (si ya existe uno igual, le suma -2, -3…). Devuelve el nombre y lastModified finales
+async function renameInFolder(handle, oldName, newName, text){
+  const exists = async n => { try { await dirHandle.getFileHandle(n); return true; } catch(e){ return false; } };
+  let name = newName;
+  for (let i = 2; await exists(name) && i < 50; i++) name = newName.replace(/_export\.csv$/, `_export-${i}.csv`);
+  try {
+    if (handle?.rename){ const f = await handle.rename(name); return { name, mod: f.lastModified }; }
+    if (handle?.move){ await handle.move(name); return { name, mod: (await (await dirHandle.getFileHandle(name)).getFile()).lastModified }; }
+  } catch(e){ console.warn('rename', e); }
+  // sin renombrar: se guarda una copia con el nombre normal y el original queda marcado como visto
+  const fh = await dirHandle.getFileHandle(name, { create: true }), w = await fh.createWritable(); await w.write(text); await w.close();
+  return { name, mod: (await fh.getFile()).lastModified, copied: true };
+}
+
 function askGroup(filename, prefix, parsed){
   return new Promise(resolve => {
     const pretty = prefix.replace(/[-_]+/g,' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -3415,7 +3535,7 @@ function askGroup(filename, prefix, parsed){
       Miembros: ${parsed.memberCols.map(m => m.person ? `<b>${esc(m.name)}</b>` : esc(m.name)).join(', ')}</p>
       <div class="field"><label>¿Es un grupo que ya tenés con otro nombre? (por ejemplo, si lo renombraron en Splitwise)</label>
         <select name="same"><option value="">No, es un grupo nuevo</option>
-        ${S.groups.slice().sort((a, b) => a.origin.localeCompare(b.origin)).map(g => `<option value="${esc(g.origin)}" ${similarGroup(prefix) === g ? 'selected' : ''}>Sí, es ${esc(g.origin)}</option>`).join('')}</select></div>
+        ${S.groups.slice().sort((a, b) => a.origin.localeCompare(b.origin)).map(g => `<option value="${esc(g.origin)}" ${(similarGroup(prefix) || (guessGroupByContent(parsed)?.score >= .5 ? guessGroupByContent(parsed).g : null)) === g ? 'selected' : ''}>Sí, es ${esc(g.origin)}</option>`).join('')}</select></div>
       <div id="newFields">
       <div class="field"><label>¿Es un viaje? (todo va a la categoría Viajes)</label>
         <select name="trip"><option value="1">Sí, es un viaje</option><option value="0" ${S.groups.some(g => !g.trip) ? '' : 'selected'}>No, gastos normales</option></select></div>
@@ -3777,6 +3897,12 @@ function cloudDir(f){
       return { name, size: +(item?.size || 0), lastModified: item ? Date.parse(item.modifiedTime) : 0,
         text: async () => item ? (await gapi(`/files/${item.id}?alt=media&supportsAllDrives=true`, { raw: true })).text() : '' };
     },
+    // solo cambia el nombre: el contenido queda igual
+    async rename(newName){
+      item = await gapi(`/files/${item.id}?fields=${G_FIELDS}&supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newName }) });
+      name = newName;
+      return { lastModified: Date.parse(item.modifiedTime) };
+    },
     async createWritable(){
       let buf = '';
       return { write: async t => { buf += t; }, close: async () => {
@@ -4112,22 +4238,32 @@ async function syncFolder(force){
   syncing = true; renderFileStatus();
   try {
     const best = {};
-    for await (const [name, h] of dirHandle.entries()){
-      if (h.kind !== 'file' || !/\.csv$/i.test(name)) continue;
-      const file = await h.getFile();
+    const list = []; for await (const e of dirHandle.entries()) list.push(e);   // primero la lista: abajo se pueden renombrar archivos
+    for (let [name, h] of list){
+      if (h.kind !== 'file' || !isSplitwiseFile(name)) continue;
+      const file = await h.getFile(), rename = needsRename(name);
+      let mod = file.lastModified;
+      if (rename && S.seenFiles[name] === mod) continue;   // nombre genérico ya importado o salteado
       let parsed, text;
       // en Google Drive cada CSV se descarga una sola vez: después se usa la copia guardada en el navegador mientras no cambie
       const ck = dirHandle.cloud ? `csv|${dirHandle.folder.id}|${name}|${file.lastModified}` : '';
       if (ck) text = await idb.get(ck).catch(() => null);
       if (text == null){ text = await file.text(); if (ck) idb.set(ck, text); }
-      try { parsed = parseSplitwise(text); } catch(e){ console.warn(name, e); continue; }
+      try { parsed = parseSplitwise(text); } catch(e){ console.warn(name, e); if (rename) S.seenFiles[name] = mod; continue; }
+      if (rename){
+        const ans = await askFileGroup(name, parsed, text);
+        S.seenFiles[name] = mod;
+        if (!ans) continue;
+        try { const r = await renameInFolder(h, name, ans.newName, text); name = r.name; mod = r.mod; }
+        catch(e){ if (e.login) throw e; toast(`${name}: no se pudo renombrar (${e.message})`); continue; }
+      }
       const maxDate = parsed.rows.reduce((a, r) => r.date > a ? r.date : a, '');
       // se agrupa por grupo (no por nombre de archivo): un grupo renombrado en Splitwise tiene varios prefijos
       const prefix = prefixFromFilename(name), key = groupForPrefix(prefix)?.origin || prefix;
       const cur = best[key], stamp = name.match(/_(\d{4}-\d{2}-\d{2})_export/)?.[1] || '';
       // gana el que llega más lejos; a igualdad, el exportado más tarde (fecha del nombre) y después el modificado más tarde
-      if (!cur || maxDate > cur.maxDate || (maxDate === cur.maxDate && (stamp > cur.stamp || (stamp === cur.stamp && file.lastModified > cur.mod))))
-        best[key] = { name, text, parsed, mod: file.lastModified, maxDate, stamp };
+      if (!cur || maxDate > cur.maxDate || (maxDate === cur.maxDate && (stamp > cur.stamp || (stamp === cur.stamp && mod > cur.mod))))
+        best[key] = { name, text, parsed, mod, maxDate, stamp };
     }
     const todo = Object.values(best).filter(b => force || S.seenFiles[b.name] !== b.mod);
     const n = await importEntries(todo);
