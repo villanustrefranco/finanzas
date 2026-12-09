@@ -3718,7 +3718,11 @@ async function resetLocalCopy(){
 // cambia de hogar: guarda lo pendiente en el actual, borra la copia y recarga con la carpeta nueva (y, si es nuevo, sus datos iniciales)
 async function switchHousehold(folder, initial){
   if (dirHandle?.folder?.id === folder.id && !initial){ dirOk = true; await syncData(); await syncFolder(true); render(); return; }
-  if (!dirHandle && S.expenses.length && !confirm('En este navegador hay gastos que no están en ninguna carpeta. Al abrir el hogar se descartan (podés descargar un respaldo en Configuración). ¿Seguir?')) return;
+  if (!dirHandle && (S.expenses.length || Object.values(S.plans || {}).some(p => !p.example))){
+    const nP = Object.values(S.plans || {}).filter(p => !p.example).length, nG = S.expenses.length;
+    const what = [nG && `${nG} gasto${nG > 1 ? 's' : ''}`, nP && `${nP} plan${nP > 1 ? 'es' : ''} de viaje`].filter(Boolean).join(' y ');
+    if (!confirm(`En este navegador hay ${what} que no están en ninguna carpeta. Al abrir el hogar se descartan (podés descargar un respaldo en Configuración). ¿Seguir?`)) return;
+  }
   if (dirHandle && dirOk){ clearTimeout(saveTimer); await syncData(); if (!dirOk){ toast('Volvé a entrar con Google antes de cambiar, así no se pierden cambios'); return; } }
   await resetLocalCopy();
   try {
@@ -4163,6 +4167,30 @@ function threeWay(base, local, remote){
   }
   return { state: fromUnits(out, local), fromRemote };
 }
+/* Primera sincronización de un navegador: no hay base en común, así que no se puede saber qué se borró de qué lado.
+   Se toma el archivo como fuente y se le suma lo que solo está en este navegador (gastos manuales, planes, etc.).
+   No se descarta nada del archivo. Lo que está en los dos con distinto valor queda como en el archivo.
+   No se suman: lo que es igual a lo que trae una app vacía, ni grupos que el archivo ya unió a otro (alias). */
+function firstMerge(local, remote){
+  const Lo = toUnits(local), R = toUnits(remote), D = toUnits(DEFAULT_STATE()), out = { ...R };
+  const aliased = new Set(), skipOrigins = new Set();
+  for (const g of remote.groups || []) for (const a of [g.prefix, ...(g.aliases || [])]) if (a) aliased.add(a);
+  for (const g of local.groups || []){
+    const k = 'groups\u0001' + g.origin;
+    if (!(k in R) && aliased.has(g.prefix)) skipOrigins.add(g.origin);
+  }
+  const originOf = k => { const [sec, key] = k.split('\u0001'); return ['groups', 'expG', 'imports', 'trips', 'tripCities', 'tripColors'].includes(sec) ? key : null; };
+  let fromRemote = 0, fromLocal = 0;
+  for (const [k, v] of Object.entries(Lo)){
+    if (k in R){ if (R[k] !== v) fromRemote++; continue; }
+    if (D[k] === v || skipOrigins.has(originOf(k))) continue;
+    out[k] = v; fromLocal++;
+  }
+  for (const k of Object.keys(R)) if (!(k in Lo)) fromRemote++;
+  const state = fromUnits(out, remote);
+  state.savedAt = Math.max(local.savedAt || 0, remote.savedAt || 0);
+  return { state, fromRemote, fromLocal };
+}
 const sameData = (a, b) => { const A = toUnits(a), B = toUnits(b); const ka = Object.keys(A); return ka.length === Object.keys(B).length && ka.every(k => A[k] === B[k]); };
 function loadBase(){ try { const r = localStorage.getItem(BASE_KEY); return r ? migrate(JSON.parse(r)) : null; } catch(e){ return null; } }
 function storeBase(s){ try { localStorage.setItem(BASE_KEY, JSON.stringify(s)); } catch(e){ console.warn('sin lugar para la base de sincronización', e); } }
@@ -4182,17 +4210,9 @@ async function syncData(){
       if (remote && !stale){
         const base = syncBase;
         if (base){ ({ state: merged, fromRemote } = threeWay(base, S, remote)); }
-        else if ((remote.savedAt || 0) >= (S.savedAt || 0)){ merged = remote; fromRemote = 1; }   // primera vez en este navegador
-        // primera vez en un navegador sin gastos (p. ej. recién entrado a la versión online): lo único propio de acá son los cambios hechos sobre lo vacío
-        else if (!S.expenses.length){ ({ state: merged, fromRemote } = threeWay(DEFAULT_STATE(), S, remote)); }
-        else {
-          // primera vez y la copia del navegador es más nueva: se respetan los grupos que el archivo ya unió
-          merged = S;
-          for (const fg of remote.groups) for (const a of fg.aliases || []){
-            const lg = S.groups.find(g => g.prefix === a && g.origin !== fg.origin);
-            if (lg && groupOf(fg.origin)) mergeGroups(lg.origin, fg.origin);
-          }
-        }
+        // primera vez en este navegador (no hay una versión en común): el archivo manda y lo que solo está acá se suma.
+        // Nunca se borra nada que solo esté en el archivo, aunque la copia del navegador parezca más nueva.
+        else ({ state: merged, fromRemote } = firstMerge(S, remote));
       }
       const changedHere = merged !== S && !sameData(merged, S);
       // solo se reemplazan los datos en memoria si llegó algo de la otra compu (así no se pierden ediciones en curso)
