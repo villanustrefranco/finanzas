@@ -35,6 +35,11 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 #fileStatus{margin-left:auto;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
 .sync-warn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fde2e2;color:#9b1c1c;padding:8px 16px;font-size:14px}
 .sync-warn span{flex:1;min-width:200px}
+.sync-warn.conflict{background:var(--warn-soft);color:var(--warn)}
+.hist-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}
+.hist-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.hist-row.hl{border-color:var(--accent,#2f6fde)}
+.hist-diff{margin:8px 0;padding-left:20px}
 .new-version{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:90;display:flex;gap:10px;align-items:center;background:var(--panel,#fff);color:inherit;border:1px solid var(--line,#ddd);box-shadow:0 6px 24px rgba(0,0,0,.18);border-radius:12px;padding:10px 14px;font-size:14px;max-width:calc(100vw - 24px)}
 @media (prefers-color-scheme: dark){ .sync-warn{background:#4a1d1d;color:#ffd4d4} }
 main{max-width:1400px;margin:0 auto;padding:20px}
@@ -406,7 +411,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11';
+const APP_VERSION = '2026.12.11b';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -3629,11 +3634,12 @@ function renderConfig(main){
     <div class="row">
       ${canFolder ? `<button class="btn" id="pickFolder">${dirHandle ? 'Cambiar carpeta…' : '📁 Conectar carpeta data'}</button>` : ''}
       ${ONLINE && cloudTok ? `<button class="btn sec" id="msOut" title="${esc(cloudUser)}">Cerrar sesión de Google</button>` : ''}
+      ${dirHandle ? '<button class="btn" id="histBtn">🕘 Historial de copias</button>' : ''}
       <button class="btn sec" id="exportJson">Descargar respaldo</button>
       <label class="btn sec">Restaurar respaldo<input type="file" id="importJson" accept=".json" hidden></label>
       <button class="btn danger" id="wipe">Borrar todo</button>
     </div>
-    ${dirHandle ? `<p class="muted small" style="margin-bottom:0">Copias automáticas en <code>${esc(dirHandle.name)}/${BACKUP_DIR}</code>: una por día (los últimos 30 días y una por mes de antes) y una antes de restaurar, borrar todo, unir o borrar grupos y borrar planes. Para volver a una, bajala de la carpeta y usá <i>Restaurar respaldo</i>.${lastBackupInfo ? ` Última copia desde este navegador: ${timeAgo(lastBackupInfo.at)}.` : ''}</p>` : ''}
+    ${dirHandle ? `<p class="muted small" style="margin-bottom:0">Copias automáticas en <code>${esc(dirHandle.name)}/${BACKUP_DIR}</code>: una por día (los últimos 30 días y una por mes de antes) y una antes de restaurar, borrar todo, unir o borrar grupos y borrar planes. Para volver a una, abrí el <i>Historial de copias</i>.${lastBackupInfo ? ` Última copia desde este navegador: ${timeAgo(lastBackupInfo.at)}.` : ''}</p>` : ''}
     <p class="muted small" style="margin-bottom:0">Versión de la app: ${APP_VERSION}</p></div>
   </div></div>`;
 
@@ -3673,17 +3679,95 @@ function renderConfig(main){
   $('#addPerson').onclick = () => { const n = prompt('Nombre de la persona'); if (n?.trim()){ S.people.push(newPerson(n)); save(); render(); } };
   $('#addCat').onclick = () => { const v = $('#newCat').value.trim(); if (v && !S.simpCats.includes(v)){ S.simpCats.splice(S.simpCats.indexOf('Viajes'), 0, v); save(); render(); } };
   $('#addCur').onclick = () => { const v = $('#newCur').value.trim().toUpperCase(); if (v && !S.rates[v]){ S.rates[v] = 1; save(); render(); } };
+  $('#histBtn') && ($('#histBtn').onclick = () => historyDialog());
   $('#exportJson').onclick = () => download(`finanzas-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(S, null, 1));
   $('#importJson').onchange = async e => {
     try { const data = JSON.parse(await e.target.files[0].text()); if (!data.expenses) throw new Error('formato inválido');
       if (!confirm('Esto reemplaza todos los datos actuales por los del respaldo. ¿Seguir?')) return;
-      backupBefore('restaurar');
-      // la fecha de guardado tiene que quedar después de la del archivo, si no se tomaría como una versión vieja
-      S = migrate(data); S.savedAt = Math.max(S.savedAt || 0, syncBase?.savedAt || 0); save(); render(); toast('Respaldo restaurado'); } catch(err){ toast('No se pudo leer: ' + err.message); }
+      restoreState(data); save(); render(); toast('Respaldo restaurado'); } catch(err){ toast('No se pudo leer: ' + err.message); }
   };
   $('#wipe').onclick = () => { if (confirm('¿Borrar TODOS los datos del hogar?' + (dirHandle ? ' También se borran del archivo compartido, para todos los que lo usan. Antes se guarda una copia en la carpeta respaldos.' : ' Descargá un respaldo antes.'))){ backupBefore('borrar-todo'); const keep = { home: S.home, people: S.people }; S = Object.assign(DEFAULT_STATE(), keep); save(); render(); } };
   $('#pickFolder') && ($('#pickFolder').onclick = connectFolder);
   $('#msOut') && ($('#msOut').onclick = signOutDialog);
+}
+// volver a una copia: antes se guarda la actual, y la fecha queda después de la del archivo (si no, se tomaría como vieja)
+function restoreState(data){
+  backupBefore('restaurar');
+  S = migrate(data); S.savedAt = Math.max(S.savedAt || 0, syncBase?.savedAt || 0);
+}
+// qué cambiaría al volver a una copia, en palabras
+function diffSummary(cur, old){
+  const out = [];
+  const n = (a, b, what) => { if (a !== b) out.push(`${what}: ${b} → ${a}`); };
+  n(old.expenses?.length || 0, cur.expenses?.length || 0, 'Gastos');
+  const pc = cur.plans || {}, po = old.plans || {};
+  for (const [id, p] of Object.entries(po)) if (!pc[id]) out.push(`Vuelve el plan "${p.name}"`);
+  for (const [id, p] of Object.entries(pc)) if (!po[id]) out.push(`Se quita el plan "${p.name}" (es más nuevo que la copia)`);
+  for (const [id, p] of Object.entries(po)) if (pc[id] && JSON.stringify(pc[id]) !== JSON.stringify(p)){
+    const it = x => (x.items || []).length;
+    out.push(`Plan "${p.name}": vuelve a como estaba${it(p) !== it(pc[id]) ? ` (${it(pc[id])} → ${it(p)} ítems)` : ''}`);
+  }
+  const gc = new Set((cur.groups || []).map(g => g.origin)), go_ = new Set((old.groups || []).map(g => g.origin));
+  for (const g of go_) if (!gc.has(g)) out.push(`Vuelve el grupo "${g}"`);
+  for (const g of gc) if (!go_.has(g)) out.push(`Se quita el grupo "${g}"`);
+  n(Object.keys(old.overrides || {}).length, Object.keys(cur.overrides || {}).length, 'Correcciones de gastos');
+  n(Object.keys(old.beca || {}).length, Object.keys(cur.beca || {}).length, `Meses con ${typeof incomeTitle === 'function' ? incomeTitle().toLowerCase() : 'ingreso'}`);
+  const cfg = ['home', 'people', 'simpCats', 'excludedCats', 'catMap', 'rates', 'budgets'].filter(k => JSON.stringify(cur[k]) !== JSON.stringify(old[k]));
+  if (cfg.length) out.push('Cambia parte de la configuración (' + cfg.map(k => ({ home: 'hogar', people: 'personas', simpCats: 'categorías', excludedCats: 'categorías', catMap: 'categorías de Splitwise', rates: 'monedas', budgets: 'presupuestos' }[k])).filter((x, i, a) => a.indexOf(x) === i).join(', ') + ')');
+  return out;
+}
+const BACKUP_REASONS = { 'restaurar': 'antes de volver a una copia', 'borrar-todo': 'antes de borrar todo', 'unir-grupos': 'antes de unir grupos', 'borrar-grupo': 'antes de borrar un grupo',
+  'borrar-plan': 'antes de borrar un plan', 'pisar-archivo-viejo': 'el archivo viejo que se reemplazó', 'combinar-cambios-cruzados': 'versión del otro dispositivo (cambios a la vez)' };
+function parseBackupName(name){
+  const m = name.match(/^finanzas-4b205-datos\.(\d{4})-(\d{2})-(\d{2})(?:_(\d{2})(\d{2}))?(?:\.antes-de-(.+))?\.json$/);
+  if (!m) return null;
+  const [, y, mo, d, hh, mm, tag] = m;
+  return { name, sort: `${y}${mo}${d}${hh || '00'}${mm || '00'}${tag ? 1 : 0}`, when: `${+d} ${MESES[+mo - 1]} ${y}${hh ? ` ${hh}:${mm}` : ''}`,
+    why: tag ? (BACKUP_REASONS[tag] || 'antes de ' + tag.replace(/-/g, ' ')) : 'copia del día' };
+}
+// Historial: las copias de la carpeta respaldos, qué cambiaría y volver a una
+async function historyDialog(highlight){
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form method="dialog" style="max-width:560px;width:100%"><h3>Historial de copias</h3><div id="histBody"><p class="muted">Buscando copias…</p></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn sec" value="cancel">Cerrar</button></div></form>`;
+  dlg.showModal();
+  const body = dlg.querySelector('#histBody');
+  let d, list = [];
+  try {
+    if (pendingBackups.length) await flushBackups();
+    d = await dirHandle.getDirectoryHandle(BACKUP_DIR, { create: true });
+    for await (const [name, h] of d.entries()) if (h.kind === 'file'){ const x = parseBackupName(name); if (x) list.push(x); }
+  } catch(e){ body.innerHTML = `<p style="color:var(--bad,#c33)">No se pudo leer la carpeta ${BACKUP_DIR}: ${esc(e.message)}</p>`; return; }
+  list.sort((a, b) => b.sort.localeCompare(a.sort));
+  if (!list.length){ body.innerHTML = `<p class="muted">Todavía no hay copias. Se hace una por día y otra antes de cada acción grande.</p>`; return; }
+  const drawList = () => {
+    body.innerHTML = `<p class="small muted" style="margin:0">Están en <code>${esc(dirHandle.name)}/${BACKUP_DIR}</code>. Tocá una para ver qué cambiaría.</p>
+      <div class="hist-list">${list.map((x, i) => `<div class="hist-row ${x.name === highlight ? 'hl' : ''}"><div><b>${esc(x.when)}</b><div class="small muted">${esc(x.why)}</div></div>
+        <button type="button" class="btn sec small-btn" data-i="${i}">Ver</button></div>`).join('')}</div>`;
+    body.querySelectorAll('[data-i]').forEach(b => b.onclick = () => openOne(list[+b.dataset.i]));
+  };
+  const openOne = async x => {
+    body.innerHTML = `<p class="muted">Abriendo la copia del ${esc(x.when)}…</p>`;
+    let data, text;
+    try { text = await (await (await d.getFileHandle(x.name)).getFile()).text(); data = migrate(JSON.parse(text)); if (!data.expenses) throw new Error('formato inválido'); }
+    catch(e){ body.innerHTML = `<p style="color:var(--bad,#c33)">No se pudo abrir: ${esc(e.message)}</p><button type="button" class="btn sec" id="hBack">← Volver</button>`; body.querySelector('#hBack').onclick = drawList; return; }
+    const diff = diffSummary(S, data);
+    body.innerHTML = `<p style="margin:0"><b>${esc(x.when)}</b> · ${esc(x.why)}</p>
+      <p class="small muted">${data.expenses.length} gastos · ${Object.keys(data.plans || {}).length} planes${data.savedAt ? ` · guardada ${esc(new Date(data.savedAt).toLocaleString('es-ES'))}` : ''}</p>
+      ${diff.length ? `<p style="margin-bottom:0">Si volvés a esta copia:</p><ul class="hist-diff">${diff.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>Es igual a lo que hay ahora.</p>'}
+      <p class="small muted">Lo de ahora queda guardado en una copia nueva, así que se puede deshacer. Afecta a todos los que usan este hogar.</p>
+      <div class="row"><button type="button" class="btn sec" id="hBack">← Volver</button><button type="button" class="btn sec" id="hDl">Descargar</button>
+      ${diff.length ? '<button type="button" class="btn" id="hRestore">Volver a esta copia</button>' : ''}</div>`;
+    body.querySelector('#hBack').onclick = drawList;
+    body.querySelector('#hDl').onclick = () => download(x.name, text);
+    const rb = body.querySelector('#hRestore');
+    if (rb) rb.onclick = () => {
+      if (!confirm(`¿Volver a la copia del ${x.when}? Los datos de ahora se guardan antes en una copia nueva.`)) return;
+      restoreState(data); save(); dlg.close(); lastConflicts = null; render(); toast('Listo: volviste a la copia del ' + x.when);
+    };
+  };
+  const pre = highlight && list.find(x => x.name === highlight);
+  if (pre) openOne(pre); else drawList();
 }
 function renameCat(from, to){
   if (!to || from === to || S.simpCats.includes(to)) return;
@@ -4126,6 +4210,7 @@ const BASE_KEY = 'finanzas4b205.base';
 let lastSync = 0, lastFileMod = 0, dataSyncing = null, dataSyncAgain = false, dataConflicts = 0;
 // aviso fijo: syncProblem = último error al guardar en la carpeta
 let syncProblem = '';
+let lastConflicts = null;   // { list, file, at }: lo que se cambió acá y en otro lado a la vez (quedó lo de acá)
 // hay cambios sin guardar si lo de acá es posterior a lo último que se sincronizó con el archivo
 const unsavedChanges = () => !!dirHandle && !!syncBase && (S.savedAt || 0) > (syncBase.savedAt || 0);
 window.addEventListener('online', () => { if (syncProblem && dirOk) syncData(); });
@@ -4165,8 +4250,24 @@ function toUnits(s){
   }
   for (const [o, list] of Object.entries(byOrigin)) put('expG', o, list);
   (s.groups || []).forEach(g => put('groups', g.origin, g));
-  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans'])
+  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored'])
     for (const [k, v] of Object.entries(s[sec] || {})) put(sec, k, v);
+  // cada plan se separa en partes (datos generales, cada ciudad, cada ítem, cada viajero, cada lugar):
+  // así si dos personas cambian cosas distintas del mismo plan a la vez, se combinan en vez de pisarse
+  for (const [pid, plan] of Object.entries(s.plans || {})){
+    const head = {}, order = {};
+    for (const [f, v] of Object.entries(plan || {})){
+      if (Array.isArray(v) && v.length && v.every(x => x && typeof x === 'object' && typeof x.id === 'string' && x.id) && new Set(v.map(x => x.id)).size === v.length){
+        head[f] = { __ids: true }; order[f] = v.map(x => x.id);   // el orden va aparte: agregar cosas no choca con los datos generales
+        for (const x of v) put('planE', pid + '\u0002' + f + '\u0002' + x.id, x);
+      } else if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length && Object.values(v).every(x => x && typeof x === 'object' && !Array.isArray(x))){
+        head[f] = { __keys: true };
+        for (const [k, x] of Object.entries(v)) put('planE', pid + '\u0002' + f + '\u0002' + k, x);
+      } else head[f] = v;
+    }
+    put('planH', pid, head);
+    if (Object.keys(order).length) put('planO', pid, order);
+  }
   for (const [p, cats] of Object.entries(s.budgets || {})) for (const [c, v] of Object.entries(cats || {})) put('budgets', p + '\u0002' + c, v);
   for (const k of ['home', 'people', 'simpCats', 'excludedCats', 'puchoPrecio', 'ignoredDups']) put('misc', k, s[k]);
   return u;
@@ -4174,7 +4275,7 @@ function toUnits(s){
 function fromUnits(u, orderFrom){
   const s = DEFAULT_STATE();
   for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets']) s[k] = {};
-  s.expenses = []; const groups = [];
+  s.expenses = []; const groups = [], planH = {}, planE = {}, planO = {};
   for (const [key, json] of Object.entries(u)){
     const [sec, k] = key.split('\u0001'), v = JSON.parse(json);
     if (sec === 'expM') s.expenses.push(v);
@@ -4182,7 +4283,28 @@ function fromUnits(u, orderFrom){
     else if (sec === 'groups') groups.push(v);
     else if (sec === 'budgets'){ const [p, c] = k.split('\u0002'); (s.budgets[p] ??= {})[c] = v; }
     else if (sec === 'misc') s[k] = v;
+    else if (sec === 'planH') planH[k] = v;
+    else if (sec === 'planO') planO[k] = v;
+    else if (sec === 'planE'){ const [pid, f, id] = k.split('\u0002'); ((planE[pid] ??= {})[f] ??= []).push([id, v]); }
     else s[sec][k] = v;
+  }
+  // se rearman los planes; las partes de un plan que ya no existe se descartan
+  for (const [pid, head] of Object.entries(planH)){
+    const plan = {}, els = planE[pid] || {};
+    for (const [f, v] of Object.entries(head)){
+      if (v && v.__keys === true) plan[f] = Object.fromEntries(els[f] || []);
+      else if (v && v.__ids){
+        const byId = new Map(els[f] || []), ids = planO[pid]?.[f] || [];
+        // orden guardado, y al final lo que agregó la otra persona
+        plan[f] = [...ids.filter(id => byId.has(id)), ...[...byId.keys()].filter(id => !ids.includes(id))].map(id => byId.get(id));
+      } else plan[f] = v;
+    }
+    // partes de un campo que en los datos generales todavía figuraba vacío (los dos agregaron el primero)
+    for (const [f, list] of Object.entries(els)) if (!(f in head) || !(head[f] && (head[f].__ids || head[f].__keys))){
+      if (Array.isArray(plan[f]) || !(f in plan)) plan[f] = [...(Array.isArray(plan[f]) ? plan[f] : []), ...list.map(x => x[1])];
+      else if (plan[f] && typeof plan[f] === 'object') Object.assign(plan[f], Object.fromEntries(list));
+    }
+    s.plans[pid] = plan;
   }
   const order = (orderFrom.groups || []).map(g => g.origin);
   s.groups = groups.sort((a, b) => ((order.indexOf(a.origin) + 1) || 1e9) - ((order.indexOf(b.origin) + 1) || 1e9));
@@ -4190,21 +4312,43 @@ function fromUnits(u, orderFrom){
 }
 function threeWay(base, local, remote){
   const B = toUnits(base), Lo = toUnits(local), R = toUnits(remote), out = {};
-  let fromRemote = 0;
+  let fromRemote = 0; const conflicts = [];
   for (const k of new Set([...Object.keys(B), ...Object.keys(Lo), ...Object.keys(R)])){
     const b = B[k], l = Lo[k], r = R[k];
     let v;
     if (l === r) v = l;
     else if (l === b){ v = r; fromRemote++; }     // solo cambió en el archivo (la otra compu)
-    else v = l;                                    // cambió acá (o en los dos: gana acá)
+    else { v = l; if (r !== b && CONFLICT_SECS.has(k.split('\u0001')[0])) conflicts.push(k); }   // cambió acá (o en los dos: gana acá, y se avisa)
     if (v !== undefined) out[k] = v;
   }
-  return { state: fromUnits(out, local), fromRemote };
+  return { state: fromUnits(out, local), fromRemote, conflicts: conflicts.map(k => describeUnit(k, local, remote)).filter((x, i, a) => a.indexOf(x) === i) };
 }
 /* Primera sincronización de un navegador: no hay base en común, así que no se puede saber qué se borró de qué lado.
    Se toma el archivo como fuente y se le suma lo que solo está en este navegador (gastos manuales, planes, etc.).
    No se descarta nada del archivo. Lo que está en los dos con distinto valor queda como en el archivo.
    No se suman: lo que es igual a lo que trae una app vacía, ni grupos que el archivo ya unió a otro (alias). */
+// partes en las que vale avisar si se cambiaron en dos lados a la vez (el resto se recalcula solo: importaciones, orden, etc.)
+const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'overrides', 'beca', 'budgets', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
+// nombre entendible de una parte de los datos, para avisar choques
+function describeUnit(key, ...states){
+  const [sec, k] = key.split('\u0001');
+  const planOf = pid => states.map(st => st?.plans?.[pid]).find(Boolean);
+  if (sec === 'planH') return `Plan "${planOf(k)?.name || k}": datos generales`;
+  if (sec === 'planE'){
+    const [pid, f, id] = k.split('\u0002'), plan = planOf(pid);
+    const el = states.map(st => { const v = st?.plans?.[pid]?.[f]; return Array.isArray(v) ? v.find(x => x.id === id) : v?.[id]; }).find(Boolean) || {};
+    const opt = el.options?.find(o => o.id === el.chosen) || el.options?.[0];
+    const what = { items: 'ítem', cities: 'ciudad', travelers: 'viajero', places: 'lugar', proposals: 'propuesta' }[f] || f;
+    return `Plan "${plan?.name || pid}": ${what} "${el.name || el.label || opt?.label || el.fromPlace && (el.fromPlace + ' → ' + (el.toPlace || '')) || id}"`;
+  }
+  if (sec === 'expG' || sec === 'groups') return `Grupo de Splitwise "${k}"`;
+  if (sec === 'expM') return 'Un gasto manual';
+  if (sec === 'overrides') return 'La corrección de un gasto';
+  if (sec === 'beca') return `${typeof incomeTitle === 'function' ? incomeTitle() : 'Ingreso'} de ${k}`;
+  if (sec === 'misc') return { people: 'Las personas del hogar', home: 'Los datos del hogar', simpCats: 'Las categorías' }[k] || 'La configuración';
+  if (sec === 'budgets') return 'Un presupuesto';
+  return 'La configuración';
+}
 function firstMerge(local, remote){
   const Lo = toUnits(local), R = toUnits(remote), D = toUnits(DEFAULT_STATE()), out = { ...R };
   const aliased = new Set(), skipOrigins = new Set();
@@ -4339,7 +4483,17 @@ async function syncData(){
       }
       else if (remote){
         const base = syncBase;
-        if (base){ ({ state: merged, fromRemote } = threeWay(base, S, remote)); }
+        if (base){
+          let conflicts;
+          ({ state: merged, fromRemote, conflicts } = threeWay(base, S, remote));
+          if (conflicts.length){
+            // la versión de la otra persona no se pierde: el archivo tal como estaba queda en respaldos
+            let saved = '';
+            try { saved = `${BACKUP_BASE}.${localDay()}_${localHM()}.antes-de-combinar-cambios-cruzados.json`; await writeBackup(saved, text); }
+            catch(e){ if (e.login) throw e; throw new Error('cambiaron lo mismo en dos lugares y no se pudo guardar una copia antes de combinar (' + e.message + ')'); }
+            lastConflicts = { list: conflicts, file: saved, at: Date.now() };
+          }
+        }
         // primera vez en este navegador (no hay una versión en común): el archivo manda y lo que solo está acá se suma.
         // Nunca se borra nada que solo esté en el archivo, aunque la copia del navegador parezca más nueva.
         else ({ state: merged, fromRemote } = firstMerge(S, remote));
@@ -4452,7 +4606,18 @@ function renderFileStatus(){
   }
 }
 // aviso que no se va solo: los cambios no llegaron al archivo compartido
+function renderConflictNote(){
+  let w = $('#conflictNote');
+  if (!lastConflicts){ w?.remove(); return; }
+  if (!w){ w = document.createElement('div'); w.id = 'conflictNote'; w.className = 'sync-warn conflict'; document.querySelector('header').after(w); }
+  const L = lastConflicts.list, shown = L.slice(0, 4);
+  w.innerHTML = `🔀 <span>Se cambió lo mismo acá y en otro dispositivo a la vez. Quedó la versión de acá en: ${shown.map(esc).join('; ')}${L.length > shown.length ? ` y ${L.length - shown.length} más` : ''}. La otra versión quedó guardada en el Historial.</span>
+    <button class="btn small-btn" data-a="hist">Ver Historial</button><button class="icon" data-a="x" title="Cerrar">✕</button>`;
+  w.querySelector('[data-a=hist]').onclick = () => historyDialog(lastConflicts?.file);
+  w.querySelector('[data-a=x]').onclick = () => { lastConflicts = null; w.remove(); };
+}
 function renderSyncWarn(){
+  renderConflictNote();
   let w = $('#syncWarn');
   const pending = unsavedChanges();
   const show = dirHandle && (syncProblem || (!dirOk && pending));
