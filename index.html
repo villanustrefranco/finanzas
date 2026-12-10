@@ -35,6 +35,8 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 #fileStatus{margin-left:auto;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
 .sync-warn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fde2e2;color:#9b1c1c;padding:8px 16px;font-size:14px}
 .sync-warn span{flex:1;min-width:200px}
+.month-card .month-facts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px}
+.plan-save .big{font-size:20px;font-weight:700}
 .sync-warn.conflict{background:var(--warn-soft);color:var(--warn)}
 .hist-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}
 .hist-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -411,7 +413,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11b';
+const APP_VERSION = '2026.12.11c';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -918,8 +920,11 @@ function renderInner(){
   // aviso: sin la carpeta abierta, lo que se ve es la copia del navegador (puede estar vieja)
   if (canFolder && dirHandle && !dirOk){
     const b = document.createElement('div'); b.className = 'banner';
+    if (!navigator.onLine){ b.innerHTML = '📴 Sin conexión: estás viendo la copia guardada en este dispositivo. Lo que cambies se guarda acá y se sube a Drive cuando vuelva internet.'; main.prepend(b); }
+    else {
     b.innerHTML = `Estás viendo la copia guardada en este navegador, que puede estar desactualizada. <button class="btn small-btn">${ONLINE ? '🔑 Entrar con Google' : '📁 Abrir carpeta data'}</button> para ver los datos al día.`;
     b.querySelector('button').onclick = reconnectFolder; main.prepend(b);
+    }
   }
   updateReviewBadge();
   renderFileStatus();
@@ -969,6 +974,38 @@ const saveHiddenMonths = () => { try { localStorage.setItem('finanzas4b205.hidde
 const toggleMonth = m => { if (hiddenMonths.has(m)) hiddenMonths.delete(m); else hiddenMonths.add(m); saveHiddenMonths(); };
 const incomeFor = (personId, m) => personId === 'ALL' ? S.people.reduce((a, p) => a + incomeOf(p.id, m), 0) : incomeOf(personId, m);
 
+/* Tarjeta "resumen del mes": el último mes cerrado contra el promedio, qué categoría se movió más,
+   el gasto más grande, y cómo viene el mes en curso. Usa las mismas categorías y meses que cuentan en el Resumen. */
+function monthSummaryHtml(mat, cats, closed, lastClosed, cur){
+  if (!lastClosed || !cats.length) return '';
+  const P = ui.person, tot = m => cats.reduce((a, c) => a + (mat[m]?.[c] || 0), 0);
+  const prev = closed.filter(m => m < lastClosed).slice(-12);   // promedio de hasta 12 meses anteriores
+  if (!prev.length) return '';
+  const avgOf = c => prev.reduce((a, m) => a + (mat[m]?.[c] || 0), 0) / prev.length;
+  const last = tot(lastClosed), avg = prev.reduce((a, m) => a + tot(m), 0) / prev.length;
+  const diff = last - avg, pct = avg ? Math.round(diff / avg * 100) : 0;
+  const moves = cats.map(c => ({ c, d: (mat[lastClosed]?.[c] || 0) - avgOf(c) })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  const up = moves.find(x => x.d > 20), down = moves.find(x => x.d < -20);
+  const share = e => P === 'ALL' ? S.people.reduce((a, p) => a + e.sharesEUR[p.id], 0) : e.sharesEUR[P];
+  const big = allEnriched().filter(e => !e.excluded && monthOf(e.date) === lastClosed && cats.includes(isTripFood(e) ? TRIP_FOOD : e.simp) && share(e) > 0)
+    .sort((a, b) => share(b) - share(a))[0];
+  // mes en curso: lo gastado y la proyección del Presupuesto (lo gastado + lo que suele faltar a esta altura)
+  let proj = null;
+  try { const M = budgetModel(P); proj = M.rows.reduce((a, r) => a + r.proj, 0); } catch(e){}
+  const day = new Date().getDate(), soFar = tot(cur);
+  const who = P === 'ALL' ? (S.people.length === 2 ? 'Entre los dos gastaron' : 'Entre todos gastaron') : `${esc(S.people.find(p => p.id === P)?.name || '')} gastó`;
+  const mName = MESES_LARGO[+lastClosed.slice(5) - 1];
+  const cls = Math.abs(pct) < 5 ? '' : diff > 0 ? 'neg' : 'pos';
+  return `<div class="panel month-card"><h2 style="margin-bottom:6px">📅 Cómo les fue en ${mName}</h2>
+    <p style="margin:0 0 6px">${who} <b>${eur(last)}</b>, <span class="${cls}">${Math.abs(pct) < 5 ? 'casi lo mismo que' : `${Math.abs(pct)}% ${diff > 0 ? 'más' : 'menos'} que`}</span> el promedio de los ${prev.length} meses anteriores (${eur(avg)}).</p>
+    <ul class="month-facts">
+      ${up ? `<li>Lo que más subió: <b>${esc(up.c)}</b>, ${eur(up.d)} arriba de lo habitual.</li>` : ''}
+      ${down ? `<li>Lo que más bajó: <b>${esc(down.c)}</b>, ${eur(-down.d)} abajo de lo habitual.</li>` : ''}
+      ${big ? `<li>El gasto más grande: <a href="#" data-big="1">${esc(big.desc)}</a> (${eur(share(big))}, ${+big.date.slice(8)}/${+big.date.slice(5, 7)}).</li>` : ''}
+      <li>${MESES_LARGO[+cur.slice(5) - 1][0].toUpperCase() + MESES_LARGO[+cur.slice(5) - 1].slice(1)} va en <b>${eur(soFar)}</b> al día ${day}${proj != null && proj > soFar + 1 ? `; a este ritmo terminaría cerca de <b>${eur(Math.round(proj / 10) * 10)}</b>` : ''}.</li>
+    </ul></div>`;
+}
+const MESES_LARGO = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function renderResumen(main){
   const mat = monthlyMatrix(ui.person, { tripFood: true });
   const dataMonths = Object.keys(mat).sort();
@@ -999,6 +1036,8 @@ function renderResumen(main){
   const overMonths = saldo.filter(r => !r.current && !r.skip && r.saldo < 0).length;
   const shortM = m => MESES[+m.slice(5)-1] + ' ' + m.slice(2,4);
 
+  const monthCard = monthSummaryHtml(mat, cats, closed, lastClosed, cur);
+  setTimeout(() => { const a = main.querySelector('[data-big]'); if (a) a.onclick = ev => { ev.preventDefault(); openGastos({ month: lastClosed }); }; }, 0);
   main.innerHTML = `
   <div class="row" style="margin-bottom:14px">
     <label>Persona ${personSelect('selPerson', ui.person)}</label>
@@ -1010,6 +1049,7 @@ function renderResumen(main){
     <div class="legend cat-toggle">${months.map(m => `<button data-month="${m}" class="${hiddenMonths.has(m) ? 'off' : ''}" aria-pressed="${!hiddenMonths.has(m)}">${shortM(m)}${m === cur ? ' <span class="muted">(en curso)</span>' : ''}</button>`).join('')}</div>
     ${skipped.length ? '<div class="cat-acts small"><button class="lk" id="monAll">Contar todos los meses</button></div>' : ''}
   </details>
+  ${monthCard}
   <div class="kpis">
     ${hiddenHere.length || skipped.length ? `<div class="kpi-note small">${[hiddenHere.length ? `Sin contar ${hiddenHere.map(esc).join(", ")}` : "", skipped.length ? `${skipped.length} mes${skipped.length > 1 ? "es" : ""} fuera de la cuenta (${skipped.map(shortM).join(", ")})` : ""].filter(Boolean).join(" · ")}</div>` : ""}
     <div class="kpi"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div></div>
@@ -2343,12 +2383,12 @@ function renderPlanList(main){
     return `<div class="panel trip" data-plan="${p.id}" style="border-top:4px solid ${p.color}">
       <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
         <div><h2 style="margin:0">${esc(p.name)}${p.example ? ' <span class="tag">ejemplo</span>' : ''}</h2>
-          <div class="small muted">${p.from ? `${fmtDay(p.from)} → ${fmtDay(p.to)} · ${daysBetween(p.from, p.to)} días` : 'sin fechas'} · ${p.travelers.map(t => esc(t.name)).join(', ')}</div></div>
+          <div class="small muted">${planStart(p) ? `${fmtDay(planStart(p))} → ${fmtDay(planEnd(p))} · ${daysBetween(planStart(p), planEnd(p))} días` : 'sin fechas'} · ${p.travelers.map(t => esc(t.name)).join(', ')}</div></div>
         <div style="text-align:right"><div style="font-size:18px;font-weight:700">${fmtRange(rg.min, rg.max)}</div><div class="small muted">por persona${rg.n ? ` · ${rg.n} propuestas` : rg.chosen ? ' · propuesta elegida' : ''}</div></div>
       </div>
       <div class="small" style="margin-top:8px">📍 ${(p.cities || []).map(c => esc(c.name)).join(' → ') || '<span class="muted">sin itinerario</span>'}</div>
       ${statusBar(t)}
-      <div class="small ${pend ? 'neg' : 'pos'}" style="margin-top:6px">${pend ? `${pend} pendiente${pend > 1 ? 's' : ''}` : '✓ todo reservado'}</div>
+      <div class="small ${pend ? 'neg' : 'pos'}" style="margin-top:6px">${pend ? `${pend} pendiente${pend > 1 ? 's' : ''}` : '✓ todo reservado'}${(() => { const mo = monthsUntil(planStart(p)), n = p.travelers.length || 1; if (!mo) return ''; const a = Math.max(0, rg.t.min - rg.t.status.pagado) / n / mo, b = Math.max(0, rg.t.max - rg.t.status.pagado) / n / mo; return b > 0.5 ? ` <span class="muted">· 💰 ${fmtRange(a, b)} por mes c/u</span>` : ''; })()}</div>
     </div>`; }).join('')}</div>`
   : `<div class="panel" style="text-align:center;padding:36px"><div style="font-size:32px">🗺️</div><h2>Todavía no hay planes</h2>
       <p class="muted">Creá uno nuevo o cargá el de Portugal (inventado) como ejemplo para ver cómo funciona.</p></div>`}`;
@@ -2507,6 +2547,111 @@ function renderPlan(main, plan){
   main.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { ui.plan.tab = b.dataset.tab; render(); });
 }
 
+/* ---------- Ahorro para el viaje y plan contra lo gastado ---------- */
+const planStart = plan => plan.from || propDates(plan, curProp(plan))?.from || '';
+const planEnd = plan => plan.to || propDates(plan, curProp(plan))?.to || '';
+// meses para juntar la plata: del mes actual al mes anterior al viaje (como mínimo 1)
+function monthsUntil(day){
+  if (!day) return 0;
+  const cur = currentMonth(), start = day.slice(0, 7);
+  if (start <= cur) return 0;
+  return monthRange(cur, start).length - 1;
+}
+// lo que le sobra por mes a una persona (ingreso - gasto), promedio de los últimos 6 meses cerrados que cuentan
+function avgSurplus(pid){
+  const mat = monthlyMatrix(pid), cur = currentMonth();
+  const ms = Object.keys(S.beca).concat(Object.keys(mat)).filter(m => m < cur && !hiddenMonths.has(m));
+  const months = [...new Set(ms)].sort().slice(-6);
+  if (!months.length) return null;
+  const v = months.map(m => incomeOf(pid, m) - Object.values(mat[m] || {}).reduce((a, b) => a + b, 0));
+  if (!months.some(m => incomeOf(pid, m) > 0)) return null;
+  return v.reduce((a, b) => a + b, 0) / v.length;
+}
+function planSavingsHtml(plan, t){
+  const start = planStart(plan), n = plan.travelers.length || 1;
+  if (!start) return `<div class="panel plan-save"><h2>💰 Ahorro para el viaje</h2><p class="muted" style="margin:0">Poné las fechas de las ciudades para calcular cuánto separar por mes.</p></div>`;
+  const months = monthsUntil(start);
+  if (!months) return '';   // ya empezó o ya pasó: se muestra la comparación con lo gastado
+  const restMin = Math.max(0, t.min - t.status.pagado) / n, restMax = Math.max(0, t.max - t.status.pagado) / n;
+  const pmMin = restMin / months, pmMax = restMax / months;
+  const rows = plan.travelers.filter(x => x.personId && S.people.some(p => p.id === x.personId)).map(x => {
+    const sur = avgSurplus(x.personId); if (sur == null) return '';
+    const pct = sur > 0 ? Math.round(pmMax / sur * 100) : null;
+    return `<li>A ${esc(x.name)} hoy le sobran en promedio <b>${eur(sur)}</b> por mes${pct != null ? `: el viaje se lleva ${pct > 100 ? '<span class="neg">más de lo que sobra</span>' : `el ${pct}%`}` : ': hoy no le sobra plata'}.</li>`;
+  }).join('');
+  return `<div class="panel plan-save"><h2>💰 Ahorro para el viaje</h2>
+    <p style="margin:0 0 6px">Faltan <b>${months} mes${months > 1 ? 'es' : ''}</b> (sale el ${fmtDay(start)}). Para llegar con el viaje pagado, cada uno tiene que separar</p>
+    <div class="big">${fmtRange(pmMin, pmMax)} por mes</div>
+    <p class="small muted" style="margin:4px 0 0">Es lo que falta pagar (${fmtRange(restMin, restMax)} por persona) dividido en los meses que quedan. Lo ya marcado como pagado no cuenta.</p>
+    ${rows ? `<ul style="margin:8px 0 0;padding-left:20px">${rows}</ul><p class="small muted" style="margin:4px 0 0">Promedio de ingreso menos gasto de los últimos 6 meses cerrados.</p>` : ''}</div>`;
+}
+// gastos reales de un grupo de Splitwise del viaje, por rubro del plan (por persona del hogar que viajó)
+const REAL_RUBRO = {
+  transporte: ['Avion', 'Avión', 'Plane', 'Voiture', 'Car', 'Gas/fuel', 'Parking', 'Bus/train', 'Taxi', 'Transportation - Other', 'Transport - Autre'],
+  alojamiento: ['Hôtel', 'Hotel', 'Lodging', 'Rent', 'Location', 'Alojamiento'],
+  actividad: ['Loisirs - Autre', 'Jeux', 'Games', 'Sports', 'Entertainment - Other', 'Movies', 'Cinéma', 'Musique', 'Music'],
+  diarios: ['Courses', 'Sorties', 'Alcool', 'Nourriture et boissons - Autre', 'Groceries', 'Dining out', 'Liquor', 'Food and drink - Other', 'Supermercado', 'Restaurantes', 'Comida y bebida - Otros'],
+};
+function realRubro(e, ppl){
+  // transporte barato (metro, bus urbano) va a diarios, como en el plan
+  if ((e.cat === 'Bus/train' || e.cat === 'Taxi') && e.costEUR / Math.max(1, ppl) < 25) return 'diarios';
+  for (const [r, cats] of Object.entries(REAL_RUBRO)) if (cats.includes(e.cat)) return r;
+  return 'otro';
+}
+function planRealOf(plan){
+  const origin = plan.tripGroup; if (!origin) return null;
+  const ex = allEnriched().filter(e => e.origin === origin && !e.excluded);
+  const pids = plan.travelers.map(x => x.personId).filter(pid => S.people.some(p => p.id === pid));
+  const people = (pids.length ? pids : S.people.map(p => p.id)).filter(pid => ex.some(e => e.sharesEUR[pid] > 0));
+  const n = people.length || 1, by = {};
+  let total = 0;
+  for (const e of ex){
+    const v = people.reduce((a, pid) => a + (e.sharesEUR[pid] || 0), 0); if (!v) continue;
+    const r = realRubro(e, n); by[r] = (by[r] || 0) + v / n; total += v / n;
+  }
+  return { by, pp: total, n, count: ex.length };
+}
+// grupo de Splitwise que más probablemente es este viaje: viaje marcado, con gastos en las fechas del plan o con nombre parecido
+function guessTripGroup(plan){
+  const from = planStart(plan), to = planEnd(plan);
+  const words = normTxt(plan.name).split(/\W+/).filter(w => w.length > 3);
+  let best = null, bestScore = 0;
+  for (const g of S.groups.filter(g => g.trip)){
+    const ds = S.expenses.filter(e => e.origin === g.origin).map(e => e.date);
+    const inDates = from && to ? ds.filter(d => d >= from && d <= to).length : 0;
+    const name = normTxt(g.origin), score = inDates * 2 + words.filter(w => name.includes(w)).length * 5;
+    if (score > bestScore){ best = g.origin; bestScore = score; }
+  }
+  return best;
+}
+function planRealHtml(plan, t){
+  const start = planStart(plan), today = new Date().toISOString().slice(0, 10);
+  const groups = S.groups.filter(g => g.trip);
+  if (!plan.tripGroup && (!start || start > today)) return '';   // todavía no viajaron
+  const guess = !plan.tripGroup ? guessTripGroup(plan) : null;
+  const sel = `<select id="pTripGroup"><option value="">— elegir —</option>${groups.map(g => `<option ${plan.tripGroup === g.origin ? 'selected' : ''}>${esc(g.origin)}</option>`).join('')}</select>`;
+  if (!plan.tripGroup) return `<div class="panel"><h2>🧾 Plan contra lo gastado</h2>
+    <p style="margin:0 0 8px">¿Cuál es el grupo de Splitwise de este viaje? ${sel}</p>
+    ${guess ? `<button class="btn small-btn" id="pTripGuess" data-g="${esc(guess)}">Usar "${esc(guess)}"</button>` : '<p class="small muted" style="margin:0">Marcá el grupo como viaje en Configuración si no aparece.</p>'}</div>`;
+  const R = planRealOf(plan), n = plan.travelers.length || 1;
+  const rows = [...RUBROS, { id: 'diarios', label: 'Gastos diarios', icon: '🍝' }].map(r => {
+    const pl = t.byRubro[r.id] ? (t.byRubro[r.id].min + t.byRubro[r.id].max) / 2 / n : 0, re = R.by[r.id] || 0;
+    return { ...r, pl, re };
+  }).filter(r => r.pl > 0.5 || r.re > 0.5);
+  const plTot = (t.ppMin + t.ppMax) / 2, d = R.pp - plTot;
+  return `<div class="panel"><h2>🧾 Plan contra lo gastado <span class="muted small">— por persona</span></h2>
+    <p style="margin:0 0 8px">Gastaron <b>${eur(R.pp)}</b> por persona contra <b>${fmtRange(t.ppMin, t.ppMax)}</b> planeados:
+      <span class="${Math.abs(d) < plTot * 0.05 ? '' : d > 0 ? 'neg' : 'pos'}">${Math.abs(d) < plTot * 0.05 ? 'justo lo previsto' : `${eur(Math.abs(d))} ${d > 0 ? 'más' : 'menos'}`}</span>.</p>
+    <div class="table-wrap"><table><thead><tr><th>Rubro</th><th class="num">Planeado</th><th class="num">Real</th><th class="num">Diferencia</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${r.icon} ${r.label}</td><td class="num">${eur(r.pl)}</td><td class="num">${eur(r.re)}</td><td class="num ${r.re - r.pl > 1 ? 'neg' : r.re - r.pl < -1 ? 'pos' : ''}">${eur(r.re - r.pl)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">En Otros entran regalos y lo que no tiene categoría de viaje. Del grupo ${sel} · ${R.count} gastos entre ${R.n} persona${R.n > 1 ? 's' : ''} del hogar. El planeado toma el punto medio cuando hay opciones sin elegir.</p></div>`;
+}
+function bindPlanReal(body, plan){
+  const set = v => { if (v) plan.tripGroup = v; else delete plan.tripGroup; save(); render(); };
+  const s = body.querySelector('#pTripGroup'); if (s) s.onchange = () => set(s.value);
+  const g = body.querySelector('#pTripGuess'); if (g) g.onclick = () => set(g.dataset.g);
+}
 function planResumen(body, plan, t){
   const pend = planPending(plan);
   const rows = [...RUBROS.map(r => ({ ...r, v: t.byRubro[r.id] })), { id: 'diarios', label: 'Gastos diarios', icon: '🍝', v: t.byRubro.diarios }].filter(r => r.v && (r.v.max > 0 || r.v.n));
@@ -2522,6 +2667,7 @@ function planResumen(body, plan, t){
   const grouped = GROUPS.map(([k, label, rx, extra]) => ({ k, label, list: pend.map(p => { const m = rx.exec(p.txt); return m ? { ...p, name: p.txt.replace(rx, ''), extra: extra(m) } : null; }).filter(Boolean) })).filter(g => g.list.length);
   const nPend = pend.filter(p => !p.soft).length;
   body.innerHTML = `${propCompareHtml(plan)}
+  ${planRealHtml(plan, t)}
   <div class="sum-cols">
     <div class="sum-col">
       <div class="panel" style="padding:0;overflow:hidden"><div id="planMap" style="height:320px"></div><div class="map-legend small" id="planMapLegend"></div></div>
@@ -2535,6 +2681,7 @@ function planResumen(body, plan, t){
         <p class="small muted" style="margin:8px 0 0">Incluye su parte de cada ítem (según entre quiénes se divide) y los gastos diarios.</p></div>
     </div>
     <div class="sum-col">
+      ${planSavingsHtml(plan, t)}
       <div class="panel"><h2>Pendientes ${nPend ? `<span class="badge">${nPend}</span>` : ''}</h2>
         ${grouped.length ? grouped.map(g => `<div class="pend-group"><div class="pend-h">${g.label} <span class="muted">${g.list.length}</span></div>
           ${g.list.map(p => `<button class="pend-row" ${p.it ? `data-edit-item="${p.it.id}"` : `data-add-lodging="${p.cityId}"`}>
@@ -2544,6 +2691,7 @@ function planResumen(body, plan, t){
   </div>`;
   body.querySelectorAll('[data-edit-item]').forEach(b => b.onclick = () => editItemDialog(plan, plan.items.find(i => i.id === b.dataset.editItem)));
   body.querySelectorAll('[data-add-lodging]').forEach(b => b.onclick = () => editItemDialog(plan, null, { rubro: 'alojamiento', cityId: b.dataset.addLodging }));
+  bindPlanReal(body, plan);
   drawPlanMap(plan);
 }
 
@@ -3959,6 +4107,7 @@ async function cloudHandleRedirect(){
 // el permiso venció: se vuelve a pedir solo si no se está escribiendo nada (el salto recarga la página) y no se intentó hace poco
 function cloudRenew(){
   if (!ONLINE || !tabActive || cloudValid() || !cloudTok?.email || !G_CLIENT_ID) return false;
+  if (!navigator.onLine) return false;   // sin internet el salto a Google falla: se espera a que vuelva
   const a = document.activeElement, busy = document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   const last = +sessionStorage.getItem('g.lastTry') || 0;
   if (busy || document.hidden || Date.now() - last < 5 * 60000) return false;
@@ -4620,7 +4769,8 @@ function renderSyncWarn(){
   renderConflictNote();
   let w = $('#syncWarn');
   const pending = unsavedChanges();
-  const show = dirHandle && (syncProblem || (!dirOk && pending));
+  // sin conexión ya lo explica el aviso de arriba de la pantalla
+  const show = dirHandle && navigator.onLine !== false && (syncProblem || (!dirOk && pending));
   if (!show){ w?.remove(); return; }
   if (!w){ w = document.createElement('div'); w.id = 'syncWarn'; w.className = 'sync-warn'; document.querySelector('header').after(w); }
   const why = syncProblem ? `No se pudo guardar en ${dirHandle.cloud ? 'Google Drive' : 'la carpeta'}: ${esc(syncProblem)}.`
@@ -4692,6 +4842,16 @@ async function checkAppVersion(){
     document.body.appendChild(b);
   } catch(e){}
 }
+/* ---------- sin conexión ----------
+   sw.js guarda una copia de la página para que abra sin internet (con los datos guardados en este dispositivo).
+   Al volver internet: si el permiso de Google sigue vigente se sincroniza; si no, se pide de nuevo. */
+if (ONLINE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sin modo offline', e));
+window.addEventListener('online', async () => {
+  if (!ONLINE || !dirHandle?.cloud || dirOk) { render(); return; }
+  if (cloudValid()){ dirOk = true; await syncData(); render(); await syncFolder(false); }
+  else { render(); cloudRenew(); }
+});
+window.addEventListener('offline', () => render());
 if (ONLINE){ setTimeout(checkAppVersion, 8000); setInterval(checkAppVersion, 15 * 60000); document.addEventListener('visibilitychange', checkAppVersion); }
 
 (async () => {
