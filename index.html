@@ -452,7 +452,9 @@ const DEFAULT_STATE = () => ({
 let S = load();
 let view = 'resumen';
 const ME_KEY = 'finanzas4b205.me';
-const ui = { person: (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch(e){ return ''; } })(), year: 'all', budgetWin: 12, budgetMethod: 'p90', trip: { from:'', to:'', origin:'', stop:'', person:'ALL' }, plan: { id:'', tab:'resumen' }, filters: { month:'', origin:'', simp:'', q:'', person:'', onlyIssues:false, showExcluded:false } };
+// año elegido en el Resumen: preferencia de este navegador, nunca va al archivo compartido
+const YEAR_KEY = 'finanzas4b205.resumenYear';
+const ui = { person: (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch(e){ return ''; } })(), year: (() => { try { return localStorage.getItem(YEAR_KEY) || 'all'; } catch(e){ return 'all'; } })(), budgetWin: 12, budgetMethod: 'p90', trip: { from:'', to:'', origin:'', stop:'', person:'ALL' }, plan: { id:'', tab:'resumen' }, filters: { month:'', origin:'', simp:'', q:'', person:'', onlyIssues:false, showExcluded:false } };
 
 function load(){
   try {
@@ -887,7 +889,8 @@ function renderInner(){
   const becaNav = document.querySelector('#nav [data-view=beca] .nl'); if (becaNav) becaNav.textContent = incomeTitle();
   VIEW_NAMES.beca = incomeTitle();
   // persona elegida: la última de este navegador, si existe en este hogar
-  if (S.people.length && ui.person !== 'ALL' && !S.people.some(x => x.id === ui.person)) ui.person = S.people[0]?.id || 'ALL';
+  // si este navegador todavía no eligió a nadie, arranca en "Ambos" (no en la primera persona del hogar)
+  if (S.people.length && ui.person !== 'ALL' && !S.people.some(x => x.id === ui.person)) ui.person = S.people.length > 1 ? 'ALL' : S.people[0].id;
   if (S.people.length) try { localStorage.setItem(ME_KEY, ui.person); } catch(e){}
   if (!S.people.length){ renderWelcome(main); renderFileStatus(); return; }
   if (!S.expenses.length && !['importar', 'config', 'viajes', 'planificar', 'beca'].includes(view)){
@@ -959,6 +962,7 @@ function renderResumen(main){
   const cur = currentMonth();
   const allMonths = dataMonths.length ? monthRange(dataMonths[0], [dataMonths[dataMonths.length-1], cur].sort().pop()) : [];
   const years = [...new Set(allMonths.map(m => m.slice(0,4)))];
+  if (ui.year !== 'all' && years.length && !years.includes(ui.year)) ui.year = 'all';   // año guardado que ya no tiene datos
   const months = ui.year === 'all' ? allMonths : allMonths.filter(m => m.startsWith(ui.year));
   // categorías que se suman: se puede sacar cualquiera (p. ej. Viajes) y los totales, el saldo y la tabla se recalculan sin ella
   const allCats = resumenCats().filter(c => months.some(m => mat[m]?.[c]));
@@ -1034,7 +1038,7 @@ function renderResumen(main){
       <td class="num">${eur(saldo.filter(r=>!r.skip).reduce((a,r)=>a+r.gasto,0))}</td><td class="num">${eur(saldo.filter(r=>!r.skip).reduce((a,r)=>a+r.ingreso,0))}</td><td class="num">${eur(acc)}</td><td></td></tr>
     </tbody></table></div></div>`;
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
-  $('#selYear').onchange = e => { ui.year = e.target.value; render(); };
+  $('#selYear').onchange = e => { ui.year = e.target.value; try { localStorage.setItem(YEAR_KEY, ui.year); } catch(e){} render(); };
   main.querySelectorAll('td.click').forEach(td => td.onclick = () => openGastos({ month: td.dataset.m, simp: td.dataset.c || '' }));
   main.querySelectorAll('#spendLegend button').forEach(b => {
     b.onclick = () => {
@@ -3712,7 +3716,7 @@ let cloudBooting = ONLINE && /[#&]access_token=/.test(location.hash);   // reci�
 async function resetLocalCopy(){
   clearTimeout(saveTimer); tabActive = false;
   while (dataSyncing) await dataSyncing.catch(() => {}), await new Promise(r => setTimeout(r, 0));
-  for (const k of [STORAGE_KEY, BASE_KEY, OWNER_KEY, ME_KEY, 'finanzas4b205.hiddenCats', 'finanzas4b205.hiddenMonths']) try { localStorage.removeItem(k); } catch(e){}
+  for (const k of [STORAGE_KEY, BASE_KEY, OWNER_KEY, ME_KEY, YEAR_KEY, 'finanzas4b205.hiddenCats', 'finanzas4b205.hiddenMonths']) try { localStorage.removeItem(k); } catch(e){}
   await idb.clearCsv().catch(() => {});
 }
 // cambia de hogar: guarda lo pendiente en el actual, borra la copia y recarga con la carpeta nueva (y, si es nuevo, sus datos iniciales)
@@ -4353,7 +4357,7 @@ function signOutDialog(){
     clearTimeout(saveTimer); tabActive = false;
     cloudLogout(true);
     try {
-      for (const k of [STORAGE_KEY, BASE_KEY, OWNER_KEY, ME_KEY, 'finanzas4b205.hiddenCats', 'finanzas4b205.hiddenMonths']) localStorage.removeItem(k);
+      for (const k of [STORAGE_KEY, BASE_KEY, OWNER_KEY, ME_KEY, YEAR_KEY, 'finanzas4b205.hiddenCats', 'finanzas4b205.hiddenMonths']) localStorage.removeItem(k);
       sessionStorage.clear(); indexedDB.deleteDatabase('finanzas4b205');   // también los CSV guardados en el navegador
     } catch(e){}
     if (alsoGoogle) location.href = 'https://accounts.google.com/Logout';
