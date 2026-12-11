@@ -35,6 +35,20 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 #fileStatus{margin-left:auto;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
 .sync-warn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fde2e2;color:#9b1c1c;padding:8px 16px;font-size:14px}
 .sync-warn span{flex:1;min-width:200px}
+/* en pantallas anchas: el semáforo a la izquierda y los cuatro cuadros a la derecha */
+@media (min-width:900px){
+  .top-row.has-pulse{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin-bottom:16px}
+  .top-row.has-pulse > .pulse{margin:0;display:flex;flex-direction:column;justify-content:center}
+  .top-row.has-pulse > .kpis{grid-template-columns:1fr 1fr;margin:0}
+  /* al abrir "Mes pasado", el gráfico ocupa el lugar de los cuatro cuadros */
+  .top-row.has-pulse.last-open > .kpis{display:none}
+  .top-row.has-pulse > .lm-panel{margin:0}
+  .top-row.has-pulse.last-open > .pulse{align-self:start}
+  .top-row.has-pulse > .lm-panel .lm-row{grid-template-columns:minmax(110px,30%) 1fr 64px}
+  .top-row.has-pulse > .lm-panel .lm-foot{padding:6px 72px 0 calc(30% + 12px)}
+}
+.lm-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.lm-close{white-space:nowrap}
 .pulse{--st:var(--pos)} .pulse-warn{--st:var(--warn)} .pulse-bad{--st:var(--neg)}
 .pulse{border-left:5px solid var(--st)}
 .pulse-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
@@ -442,7 +456,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11d';
+const APP_VERSION = '2026.12.11e';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -1047,7 +1061,7 @@ function lastMonthChartHtml(mat, cats, closed, lastClosed){
   const max = Math.max(...rows.map(r => Math.abs(r.d)), 1);
   const tot = rows.reduce((a, r) => a + r.v, 0), totAvg = rows.reduce((a, r) => a + r.avg, 0);
   const mName = MESES_LARGO[+lastClosed.slice(5) - 1];
-  return `<div class="panel lm-panel"><h2 style="margin-bottom:2px">${mName[0].toUpperCase() + mName.slice(1)} contra lo normal</h2>
+  return `<div class="panel lm-panel"><div class="lm-h"><h2 style="margin-bottom:2px">${mName[0].toUpperCase() + mName.slice(1)} contra lo normal</h2><button class="lk lm-close" id="lmClose">✕ Cerrar</button></div>
     <p class="small muted" style="margin:0 0 10px">Cada categoría contra su promedio de los ${prev.length} meses anteriores. En total: ${eur(tot)}, <span class="${tot - totAvg > 0 ? 'neg' : 'pos'}">${tot - totAvg > 0 ? '+' : '−'}${eur(Math.abs(tot - totAvg))}</span>. Tocá una para ver sus gastos.</p>
     <div class="lm-chart">${rows.map(r => `<button class="lm-row" data-lmcat="${esc(r.c)}">
       <span class="lm-lbl"><i style="background:${catColor(r.c)}"></i>${esc(r.c)}</span>
@@ -1099,7 +1113,7 @@ function renderResumen(main){
     <div class="legend cat-toggle">${months.map(m => `<button data-month="${m}" class="${hiddenMonths.has(m) ? 'off' : ''}" aria-pressed="${!hiddenMonths.has(m)}">${shortM(m)}${m === cur ? ' <span class="muted">(en curso)</span>' : ''}</button>`).join('')}</div>
     ${skipped.length ? '<div class="cat-acts small"><button class="lk" id="monAll">Contar todos los meses</button></div>' : ''}
   </details>
-  ${monthCard}
+  <div class="top-row${monthCard ? ' has-pulse' : ''}${ui.lastOpen && lastClosed ? ' last-open' : ''}">${monthCard}
   <div class="kpis">
     ${hiddenHere.length || skipped.length ? `<div class="kpi-note small">${[hiddenHere.length ? `Sin contar ${hiddenHere.map(esc).join(", ")}` : "", skipped.length ? `${skipped.length} mes${skipped.length > 1 ? "es" : ""} fuera de la cuenta (${skipped.map(shortM).join(", ")})` : ""].filter(Boolean).join(" · ")}</div>` : ""}
     <div class="kpi"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div></div>
@@ -1110,6 +1124,7 @@ function renderResumen(main){
       <div class="small muted">${overMonths ? `${overMonths} mes${overMonths>1?'es':''} con gasto mayor al ingreso` : 'ningún mes pasado del ingreso'}</div></div>
   </div>
   ${ui.lastOpen ? lastMonthChartHtml(mat, cats, closed, lastClosed) : ''}
+  </div>
   <div class="panel"><h2>Gasto por mes vs. ingreso</h2>
     <div class="legend cat-toggle" id="spendLegend">
       ${allCats.map(c => { const on = !hiddenCats.has(c); return `<button data-cat="${esc(c)}" class="${on ? '' : 'off'}${c === TRIP_FOOD ? ' sub' : ''}" aria-pressed="${on}" title="${on ? 'Sacar' : 'Volver a sumar'} ${esc(c)}"><i style="background:${catColor(c)};width:10px;height:10px;border-radius:3px;display:inline-block"></i>${c === TRIP_FOOD ? '↳ Comida en viajes' : esc(c)}</button>`; }).join('')}
@@ -1143,6 +1158,7 @@ function renderResumen(main){
     </tbody></table></div></div>`;
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
   $('#kpiLast') && ($('#kpiLast').onclick = () => { ui.lastOpen = !ui.lastOpen; render(); });
+  $('#lmClose') && ($('#lmClose').onclick = () => { ui.lastOpen = false; render(); });
   main.querySelectorAll('[data-lmcat]').forEach(b => b.onclick = () => openGastos({ month: lastClosed, simp: b.dataset.lmcat }));
   $('#selYear').onchange = e => { ui.year = e.target.value; try { localStorage.setItem(YEAR_KEY, ui.year); } catch(e){} render(); };
   main.querySelectorAll('td.click').forEach(td => td.onclick = () => openGastos({ month: td.dataset.m, simp: td.dataset.c || '' }));
