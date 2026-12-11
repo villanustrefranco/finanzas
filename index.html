@@ -602,7 +602,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11j';
+const APP_VERSION = '2026.12.11k';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -4272,8 +4272,6 @@ function editAppExpense(id){
       if (gs.origin === PERSONAL && gs.owner){ const r = f.querySelector(`input[name=owner][value="${gs.owner}"]`); if (r && gs.owner === me) r.checked = true; }
       upd();
     }
-    if (!f.cost.value && gs?.sure && gs.cost) f.cost.placeholder = String(gs.cost).replace('.', ',');
-    else if (!gs?.sure) f.cost.placeholder = '0,00';
     if (simpTouched) return;
     const g = guessSimp(f.desc.value, f.grp.value);
     f.simp.value = g && cats.includes(g) ? g : '';
