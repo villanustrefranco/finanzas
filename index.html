@@ -64,6 +64,13 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 .pulse-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .lg-spent{background:var(--st)} .lg-proj{background:color-mix(in srgb, var(--st) 35%, transparent)} .lg-normal{background:var(--text,#222);width:3px!important} .lg-inc{background:var(--muted);width:3px!important}
 .pulse-line{margin:10px 0 0;font-size:15px}
+.fixed-line{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;width:100%;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.fixed-line:hover{border-color:var(--accent)} .fixed-line .lk-t{margin-left:auto;color:var(--accent);font-weight:600}
+.warn-t{color:var(--warn)}
+.fx-list{display:flex;flex-direction:column}
+.fx-row{display:grid;grid-template-columns:18px 1fr auto auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.fx-row:first-child{border-top:0} .fx-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} .fx-d{white-space:nowrap}
+.fixed-dlg{min-width:min(520px,86vw)}
 .kpi-btn{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
 .kpi-btn .kpi-more{color:var(--accent);margin-top:4px}
 .kpi-btn.open{border-color:var(--accent)}
@@ -456,7 +463,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11e';
+const APP_VERSION = '2026.12.11f';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -496,6 +503,7 @@ const DEFAULT_STATE = () => ({
   overrides: {},
   imports: {},
   budgets: {},    // persona -> categoría -> monto mensual
+  fixed: {},      // gastos fijos: clave -> true (sumado a mano) / false (sacado); los demás se detectan solos
   trips: {},      // origen -> { stops: [{name, lat, lon, from, to, match}], confirmed }
   tripCities: {}, // origen -> ciudades detectadas en las descripciones
   tripColors: {}, // origen -> color del viaje (editable)
@@ -1025,6 +1033,9 @@ function monthPulseHtml(cats, cur, curTotal){
   let M; try { M = budgetModel(P); } catch(e){ return ''; }
   const rows = M.rows.filter(r => cats.includes(r.c));
   if (!rows.length || !M.closed.length) return '';
+  let F = null; try { F = fixedModel(P, cur); } catch(e){}
+  // un fijo que todavía no se pagó este mes se cuenta seguro en el cierre
+  if (F) for (const r of rows){ const pend = F.items.filter(f => f.cat === r.c).reduce((a, f) => a + f.pending, 0); if (pend) r.proj = Math.max(r.proj, r.spent + pend); }
   // lo gastado es el mismo número del cuadro "Este mes" (incluye la comida de viajes); lo que el presupuesto no ve se suma igual a la proyección
   const spentB = rows.reduce((a, r) => a + r.spent, 0), spent = curTotal ?? spentB;
   const proj = Math.max(spent, rows.reduce((a, r) => a + r.proj, 0) + (spent - spentB));
@@ -1047,7 +1058,47 @@ function monthPulseHtml(cats, cur, curTotal){
     <div class="pulse-legend small"><span><i class="lg-spent"></i>Gastado <b>${eur(spent)}</b></span><span><i class="lg-proj"></i>Al cierre ≈ <b>${eur(Math.round(proj / 10) * 10)}</b></span><span><i class="lg-normal"></i>Lo normal hoy</span>${inc > 0 ? `<span><i class="lg-inc"></i>Ingreso ${eur(inc)}</span>` : ''}</div>
     <p class="pulse-line">${inc > 0 ? `A este ritmo cerrás ${mName} con <b class="${end >= 0 ? 'pos' : 'neg'}">${end >= 0 ? '+' : '−'}${eur(Math.abs(Math.round(end / 10) * 10))}</b> de saldo.` : `A este ritmo cerrás ${mName} en <b>${eur(Math.round(proj / 10) * 10)}</b>; lo habitual es ${eur(avg)}.`}
       <span class="muted">Llevás ${vsTxt}.</span></p>
+    ${F && F.items.length ? fixedLineHtml(F) : ''}
   </div>`;
+}
+
+// línea corta de fijos en el semáforo: cuántos se pagaron y cuánto falta
+function fixedLineHtml(F){
+  const paid = F.items.filter(f => f.isPaid), pend = F.items.filter(f => !f.isPaid);
+  const next = pend[0];
+  return `<button class="fixed-line" id="fixedOpen" title="Ver los gastos fijos">
+    <span>🔁 Fijos</span>
+    <span class="pos">✓ ${paid.length} pagado${paid.length === 1 ? '' : 's'}${paid.length ? ` · ${eur(F.paid)}` : ''}</span>
+    ${pend.length ? `<span class="${pend.some(f => f.late) ? 'neg' : 'warn-t'}">○ falta${pend.length === 1 ? '' : 'n'} ${eur(F.pending)}${next ? ` (${esc(next.name)}${pend.length > 1 ? ' y más' : ''})` : ''}</span>` : '<span class="muted">todo pagado</span>'}
+    <span class="lk-t">ver ›</span></button>`;
+}
+// lista de fijos del mes, con opción de sacar los que no son y sumar los que faltan
+function openFixedDialog(P = ui.person){
+  const dlg = $('#dlg'), cur = currentMonth();
+  const draw = () => {
+    const F = fixedModel(P, cur), dm = d => `${d} ${MESES_LARGO[+cur.slice(5) - 1].slice(0, 3)}`;
+    dlg.innerHTML = `<form method="dialog" class="fixed-dlg">
+      <h3>Gastos fijos de ${MESES_LARGO[+cur.slice(5) - 1]}${P !== 'ALL' ? ` · ${esc(S.people.find(p => p.id === P)?.name || '')}` : ''}</h3>
+      <p class="small muted" style="margin-top:0">Se detectan solos en lo que viene de Splitwise: lo que se repite casi todos los meses, una vez por mes.</p>
+      ${F.items.length ? `<div class="fx-list">${F.items.map(f => `<div class="fx-row">
+        <span class="${f.isPaid ? 'pos' : f.late ? 'neg' : 'warn-t'}">${f.isPaid ? '✓' : '○'}</span>
+        <span class="fx-n">${esc(f.name)}<span class="small muted"> · ${esc(f.cat)}</span></span>
+        <span class="small muted fx-d">${f.isPaid ? dm(+f.paid[0].date.slice(8, 10)) : (f.late ? 'atrasado' : '~' + dm(f.day))}</span>
+        <span class="fx-v ${f.isPaid ? '' : f.late ? 'neg' : 'warn-t'}">${f.isPaid ? eur(f.paidV) : 'falta ' + eur(f.pending)}</span>
+        <button type="button" class="icon" data-fxoff="${esc(f.key)}" title="No es un gasto fijo">✕</button></div>`).join('')}</div>
+        <p class="small" style="margin:8px 0 0">Pagado <b class="pos">${eur(F.paid)}</b>${F.pending ? ` · falta <b class="warn-t">${eur(F.pending)}</b>` : ''}</p>`
+      : '<p class="muted">Todavía no hay gastos que se repitan todos los meses.</p>'}
+      ${F.candidates.length ? `<details style="margin-top:14px"><summary class="small">Sumar otro como fijo</summary>
+        <div class="fx-list">${F.candidates.map(f => `<div class="fx-row"><span class="muted">+</span>
+          <span class="fx-n">${esc(f.name)}<span class="small muted"> · ${esc(f.cat)} · ${f.seen} de 6 meses</span></span><span class="fx-v">${eur(f.amount)}</span>
+          <button type="button" class="btn sec" data-fxon="${esc(f.key)}">Sumar</button></div>`).join('')}</div></details>` : ''}
+      <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn" value="ok">Listo</button></div></form>`;
+    dlg.querySelectorAll('[data-fxoff]').forEach(b => b.onclick = () => { S.fixed[b.dataset.fxoff] = false; save(); draw(); });
+    dlg.querySelectorAll('[data-fxon]').forEach(b => b.onclick = () => { S.fixed[b.dataset.fxon] = true; save(); draw(); });
+  };
+  S.fixed ??= {};
+  draw(); dlg.showModal();
+  whenClosed(dlg, () => render());
 }
 /* ---------- Mes pasado por categoría contra lo normal ----------
    Barras que salen del centro: a la derecha (rojo) lo que se gastó de más, a la izquierda (verde) lo que se gastó de menos,
@@ -1158,6 +1209,7 @@ function renderResumen(main){
     </tbody></table></div></div>`;
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
   $('#kpiLast') && ($('#kpiLast').onclick = () => { ui.lastOpen = !ui.lastOpen; render(); });
+  $('#fixedOpen') && ($('#fixedOpen').onclick = () => openFixedDialog());
   $('#lmClose') && ($('#lmClose').onclick = () => { ui.lastOpen = false; render(); });
   main.querySelectorAll('[data-lmcat]').forEach(b => b.onclick = () => openGastos({ month: lastClosed, simp: b.dataset.lmcat }));
   $('#selYear').onchange = e => { ui.year = e.target.value; try { localStorage.setItem(YEAR_KEY, ui.year); } catch(e){} render(); };
@@ -1569,6 +1621,44 @@ function budgetModel(P){
   });
   const income = incomeFor(P, cur);
   return { cur, today, D, closed, rows, income, method, win };
+}
+
+
+/* ---------- Gastos fijos: se detectan solos en lo que viene de Splitwise ----------
+   Un gasto es fijo si se repite casi todos los meses (4 de los últimos 6, y 2 de los últimos 3),
+   una sola vez por mes y más o menos el mismo día (alquiler, internet, suscripciones).
+   No se cargan gastos nuevos: solo se marca cuáles ya se pagaron este mes y cuánto falta. */
+const fixedKey = e => e.simp + '|' + String(e.desc || '').toLowerCase().replace(/\d+([\/.-]\d+)+/g, '').replace(/\s+/g, ' ').trim();
+const fixedName = (d, keepWho) => { let t = String(d || '').replace(/\d+([\/.-]\d+)+/g, ''); if (!keepWho) t = t.replace(/\s+-\s+(\S+)$/, ''); t = t.replace(/\s+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : d; };
+function fixedModel(P, cur = currentMonth()){
+  const last = []; for (let m = cur, i = 0; i < 6; i++){ m = prevMonth(m); last.unshift(m); }
+  const share = e => P === 'ALL' ? S.people.reduce((a, p) => a + (e.sharesEUR[p.id] || 0), 0) : (e.sharesEUR[P] || 0);
+  const by = {};
+  for (const e of allEnriched()){
+    if (e.excluded || e.simp === 'Viajes') continue;
+    const mo = monthOf(e.date); if (mo !== cur && !last.includes(mo)) continue;
+    const v = share(e); if (!(v > 0.005)) continue;
+    const k = fixedKey(e), g = (by[k] ??= { key: k, name: fixedName(e.desc, P === 'ALL'), cat: e.simp, months: {}, dset: new Set(), days: [], paid: [] });
+    if (mo === cur) g.paid.push({ date: e.date, v, id: e.id });
+    else { g.months[mo] = (g.months[mo] || 0) + v; if (!g.dset.has(e.date)){ g.dset.add(e.date); g.days.push(+e.date.slice(8, 10)); } }
+  }
+  const today = cur === currentMonth() ? new Date().getDate() : daysInMonth(cur);
+  const all = Object.values(by).map(g => {
+    const ms = last.filter(m => g.months[m]), recent = last.slice(-3).filter(m => g.months[m]).length;
+    const days = [...g.days].sort((a, b) => a - b), day = days.length ? days[Math.floor(days.length / 2)] : 1;
+    const spread = days.length ? Math.max(...days.map(d => Math.abs(d - day))) : 99;
+    const auto = ms.length >= 4 && recent >= 2 && g.dset.size / Math.max(ms.length, 1) <= 1.5 && spread <= 6;
+    const amount = ms.length ? g.months[ms[ms.length - 1]] : g.paid.reduce((a, x) => a + x.v, 0);
+    const paidV = g.paid.reduce((a, x) => a + x.v, 0);
+    const on = S.fixed?.[g.key] ?? auto;
+    return { ...g, auto, on, seen: ms.length, day, amount, paidV, isPaid: g.paid.length > 0, late: !g.paid.length && today > day + 5,
+      pending: g.paid.length ? 0 : amount };
+  });
+  const items = all.filter(f => f.on).sort((a, b) => (a.isPaid - b.isPaid) || a.day - b.day);
+  // para sumar a mano: lo que se repitió en al menos 3 de los últimos 6 meses y no está en la lista
+  const candidates = all.filter(f => !f.on && f.seen >= 3 && f.dset.size / f.seen <= 2).sort((a, b) => b.seen - a.seen || b.amount - a.amount).slice(0, 12);
+  const keys = new Set(items.map(f => f.key));
+  return { items, candidates, keys, paid: items.reduce((a, f) => a + f.paidV, 0), pending: items.reduce((a, f) => a + f.pending, 0) };
 }
 
 function renderPresupuesto(main){
@@ -3929,8 +4019,8 @@ function diffSummary(cur, old){
   for (const g of gc) if (!go_.has(g)) out.push(`Se quita el grupo "${g}"`);
   n(Object.keys(old.overrides || {}).length, Object.keys(cur.overrides || {}).length, 'Correcciones de gastos');
   n(Object.keys(old.beca || {}).length, Object.keys(cur.beca || {}).length, `Meses con ${typeof incomeTitle === 'function' ? incomeTitle().toLowerCase() : 'ingreso'}`);
-  const cfg = ['home', 'people', 'simpCats', 'excludedCats', 'catMap', 'rates', 'budgets'].filter(k => JSON.stringify(cur[k]) !== JSON.stringify(old[k]));
-  if (cfg.length) out.push('Cambia parte de la configuración (' + cfg.map(k => ({ home: 'hogar', people: 'personas', simpCats: 'categorías', excludedCats: 'categorías', catMap: 'categorías de Splitwise', rates: 'monedas', budgets: 'presupuestos' }[k])).filter((x, i, a) => a.indexOf(x) === i).join(', ') + ')');
+  const cfg = ['home', 'people', 'simpCats', 'excludedCats', 'catMap', 'rates', 'budgets', 'fixed'].filter(k => JSON.stringify(cur[k]) !== JSON.stringify(old[k]));
+  if (cfg.length) out.push('Cambia parte de la configuración (' + cfg.map(k => ({ home: 'hogar', people: 'personas', simpCats: 'categorías', excludedCats: 'categorías', catMap: 'categorías de Splitwise', rates: 'monedas', budgets: 'presupuestos', fixed: 'gastos fijos' }[k])).filter((x, i, a) => a.indexOf(x) === i).join(', ') + ')');
   return out;
 }
 const BACKUP_REASONS = { 'restaurar': 'antes de volver a una copia', 'borrar-todo': 'antes de borrar todo', 'unir-grupos': 'antes de unir grupos', 'borrar-grupo': 'antes de borrar un grupo',
@@ -4468,7 +4558,7 @@ function toUnits(s){
   }
   for (const [o, list] of Object.entries(byOrigin)) put('expG', o, list);
   (s.groups || []).forEach(g => put('groups', g.origin, g));
-  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored'])
+  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed'])
     for (const [k, v] of Object.entries(s[sec] || {})) put(sec, k, v);
   // cada plan se separa en partes (datos generales, cada ciudad, cada ítem, cada viajero, cada lugar):
   // así si dos personas cambian cosas distintas del mismo plan a la vez, se combinan en vez de pisarse
@@ -4492,7 +4582,7 @@ function toUnits(s){
 }
 function fromUnits(u, orderFrom){
   const s = DEFAULT_STATE();
-  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets']) s[k] = {};
+  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed']) s[k] = {};
   s.expenses = []; const groups = [], planH = {}, planE = {}, planO = {};
   for (const [key, json] of Object.entries(u)){
     const [sec, k] = key.split('\u0001'), v = JSON.parse(json);
@@ -4546,7 +4636,7 @@ function threeWay(base, local, remote){
    No se descarta nada del archivo. Lo que está en los dos con distinto valor queda como en el archivo.
    No se suman: lo que es igual a lo que trae una app vacía, ni grupos que el archivo ya unió a otro (alias). */
 // partes en las que vale avisar si se cambiaron en dos lados a la vez (el resto se recalcula solo: importaciones, orden, etc.)
-const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'overrides', 'beca', 'budgets', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
+const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'overrides', 'beca', 'budgets', 'fixed', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
 // nombre entendible de una parte de los datos, para avisar choques
 function describeUnit(key, ...states){
   const [sec, k] = key.split('\u0001');
@@ -4565,6 +4655,7 @@ function describeUnit(key, ...states){
   if (sec === 'beca') return `${typeof incomeTitle === 'function' ? incomeTitle() : 'Ingreso'} de ${k}`;
   if (sec === 'misc') return { people: 'Las personas del hogar', home: 'Los datos del hogar', simpCats: 'Las categorías' }[k] || 'La configuración';
   if (sec === 'budgets') return 'Un presupuesto';
+  if (sec === 'fixed') return 'Un gasto fijo';
   return 'La configuración';
 }
 function firstMerge(local, remote){
