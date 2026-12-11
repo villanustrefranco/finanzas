@@ -544,6 +544,11 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .qe{width:400px;max-width:100%}
 .qe h3{margin-bottom:4px}
 .qe [hidden]{display:none!important}
+.qe-rec{background:var(--bg);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.qe-recwarn{color:var(--warn);margin:-4px 0 8px}
+.rec-list{display:flex;flex-direction:column}
+.rec-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.22);margin-left:4px}
 .who-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .who-btns .btn{padding:14px;font-size:16px;font-weight:600}
 .qe .field > label{font-size:12px;color:var(--muted)}
@@ -602,7 +607,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11k';
+const APP_VERSION = '2026.12.11l';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -652,6 +657,7 @@ const DEFAULT_STATE = () => ({
   reviewIgnored: {}, // pendientes de "Para revisar" que se decidió dejar como están
   ignoredDups: [],   // pares de grupos que NO son el mismo
   plans: {},         // planes de viaje (Planificar)
+  recur: {},         // gastos programados (se repiten): id -> plantilla { freq, day, last, desc, cost, origin, paidBy, split, shares, simp }
 });
 
 let S = load();
@@ -1089,6 +1095,7 @@ function render(){
 }
 function renderInner(){
   ensureFab();
+  if (!cloudBooting && S.people.length && S.recur && Object.keys(S.recur).length) runRecurring();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   $('#navMore').classList.toggle('active', !!document.querySelector('.nav-more button.active'));
   const main = $('#main');
@@ -3895,12 +3902,13 @@ function renderGastos(main){
       <select id="fSimp"><option value="">Todas las categorías</option>${[...S.simpCats, TRIP_FOOD].map(c=>`<option ${F.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
       <select id="fPerson"><option value="">Cualquier persona</option>${S.people.map(p=>`<option value="${p.id}" ${F.person===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
     </div>
-    <button class="btn" id="addManual">+ Gasto</button>
+    <button class="btn" id="addManual" title="Atajo: tecla N">+ Gasto <kbd>N</kbd></button>
   </div>
   <div class="toolbar sub">
     <div class="row">
       <label class="check"><input type="checkbox" id="fExcl" ${F.showExcluded?'checked':''}> Mostrar pagos y descartados</label>
       <label class="check"><input type="checkbox" id="fIssues" ${F.onlyIssues?'checked':''}> Solo sin asignar</label>
+      ${Object.values(S.recur || {}).some(r => !r.stopped) ? `<button class="bal-link" id="seeRecur">🔁 Programados (${Object.values(S.recur).filter(r => !r.stopped).length})</button>` : ''}
       ${F.q||F.month||F.origin||F.simp||F.person||F.onlyIssues||F.showExcluded ? '<button class="btn sec small-btn" id="clearF">✕ Limpiar filtros</button>' : ''}
     </div>
     <div class="muted small">${list.length} gastos · ${S.people.map(p=>`${esc(p.name)}: <b>${eur(sum(p.id))}</b>`).join(' · ')}${list.length>LIMIT?` · mostrando los primeros ${LIMIT}`:''}</div>
@@ -3909,7 +3917,7 @@ function renderGastos(main){
   <thead><tr><th>Fecha</th><th>Descripción <span style="font-weight:400">· cat. Splitwise</span></th><th>Categoría</th><th>Origen</th><th class="num">Monto</th>${S.people.map(p=>`<th class="num">${esc(p.name)}</th>`).join('')}<th></th></tr></thead>
   <tbody>${list.slice(0,LIMIT).map(e => `<tr style="${e.excluded?'opacity:.5':''}">
     <td class="c-date">${e.date}</td>
-    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.manual && e.origin !== PERSONAL && e.paidBy ? `<span class="orig">${e.kind === 'pago' ? 'pago entre ustedes' : `pagó ${esc(personName(e.paidBy))}`}</span>` : e.cat?`<span class="orig">${esc(e.cat)}</span>`:''}</td>
+    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${e.manual && e.origin !== PERSONAL && e.paidBy ? `<span class="orig">${e.kind === 'pago' ? 'pago entre ustedes' : `pagó ${esc(personName(e.paidBy))}`}</span>` : e.cat?`<span class="orig">${esc(e.cat)}</span>`:''}</td>
     <td class="c-cat"><select data-id="${esc(e.id)}" class="simpSel">${S.simpCats.map(c=>`<option ${e.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select>${S.overrides[e.id]?.simp?' <span class="tag" title="Categoría cambiada a mano">✎</span>':''}</td>
     <td class="muted c-orig">${esc(originLabel(e.origin))}</td>
     <td class="num c-amt">${e.cur==='EUR'?eur(e.cost):`${e.cost.toLocaleString('es-ES')} ${esc(e.cur)} <span class="muted small">(${eur(e.costEUR)})</span>`}</td>
@@ -3924,6 +3932,7 @@ function renderGastos(main){
   $('#seeIssues') && ($('#seeIssues').onclick = ev => { ev.preventDefault(); Object.assign(F, { month:'', origin:'', simp:'', q:'', person:'', onlyIssues:true }); render(); });
   $('#addManual').onclick = () => editAppExpense(null);
   bindBalances(main);
+  $('#seeRecur') && ($('#seeRecur').onclick = recurDialog);
   $('#goBack') && ($('#goBack').onclick = goBack);
   main.querySelectorAll('.simpSel').forEach(sel => sel.onchange = () => {
     const e = S.expenses.find(x => x.id === sel.dataset.id);
@@ -4149,6 +4158,70 @@ function guessSimp(desc, origin){
   return guessFromDesc(desc)?.cat || '';
 }
 
+/* ---------- Gastos programados: se cargan solos cada mes / semana / año ----------
+   Cada repetición tiene id fijo (rec-<plantilla>-<fecha>): si dos dispositivos la generan a la vez, es el mismo gasto y no se duplica. */
+const FREQ_LABEL = { month: 'cada mes', week: 'cada semana', year: 'cada año' };
+const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+function nextDate(d, freq, day){
+  const [y, m, dd] = d.split('-').map(Number);
+  if (freq === 'week') return new Date(Date.UTC(y, m - 1, dd + 7)).toISOString().slice(0, 10);
+  if (freq === 'year'){ const D = Math.min(day || dd, lastDay(y + 1, m)); return `${y + 1}-${String(m).padStart(2, '0')}-${String(D).padStart(2, '0')}`; }
+  const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1, D = Math.min(day || dd, lastDay(ny, nm));
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(D).padStart(2, '0')}`;
+}
+function recurFields(e, simp){
+  return { desc: e.desc, cost: e.cost, cur: e.cur, origin: e.origin, paidBy: e.paidBy, split: e.split, shares: { ...e.shares }, simp };
+}
+// carga las repeticiones que ya vencieron (hasta hoy)
+function runRecurring(){
+  if (!S.recur) S.recur = {};
+  const today = todayISO(), made = [];
+  for (const r of Object.values(S.recur)){
+    if (r.stopped) continue;
+    let d = nextDate(r.last, r.freq, r.day), n = 0;
+    while (d <= today && n++ < 60){
+      const id = `rec-${r.id}-${d}`;
+      if (!S.expenses.some(x => x.id === id)){
+        const origin = r.origin === PERSONAL || groupOf(r.origin) ? r.origin : PERSONAL;
+        S.expenses.push({ id, origin, manual: true, recur: r.id, date: d, desc: r.desc, cat: '', cost: r.cost, cur: r.cur, paidBy: r.paidBy, split: r.split,
+          shares: { ...r.shares }, raw: origin === PERSONAL ? {} : rawFromApp(r.paidBy, r.cost, r.shares) });
+        setOverride(id, { simp: r.simp || 'Otros' });
+        made.push(r.desc);
+      }
+      r.last = d; d = nextDate(d, r.freq, r.day);
+    }
+  }
+  if (made.length){ save(); setTimeout(() => toast(made.length === 1 ? `🔁 Se cargó solo: ${made[0]}` : `🔁 Se cargaron solos ${made.length} gastos programados`), 300); }
+  return made.length;
+}
+function recurDialog(){
+  const list = Object.values(S.recur || {}).filter(r => !r.stopped).sort((a, b) => nextDate(a.last, a.freq, a.day).localeCompare(nextDate(b.last, b.freq, b.day)));
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form method="dialog" class="qe"><h3>🔁 Gastos programados</h3>
+    ${list.length ? `<div class="rec-list">${list.map(r => `<div class="rec-row">
+      <div><b>${esc(r.desc)}</b><div class="small muted">${eur(r.cost / rate(r.cur))} · ${FREQ_LABEL[r.freq]} · ${esc(originLabel(r.origin))}</div>
+        <div class="small muted">Próximo: ${fmtDay(nextDate(r.last, r.freq, r.day))}</div></div>
+      <button class="bal-link" value="stop:${esc(r.id)}" formnovalidate>Dejar de repetir</button></div>`).join('')}</div>`
+      : '<p class="muted">No hay gastos programados. Al cargar un gasto, elegí "Se repite".</p>'}
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn sec" value="cancel" formnovalidate>Cerrar</button></div></form>`;
+  dlg.showModal();
+  whenClosed(dlg, v => {
+    if (!v?.startsWith('stop:')) return;
+    const r = S.recur[v.slice(5)]; if (!r) return;
+    if (!confirm(`¿Dejar de cargar "${r.desc}" ${FREQ_LABEL[r.freq]}? Lo ya cargado queda.`)) return;
+    r.stopped = true; save(); render(); toast('Listo, ya no se repite');
+  });
+}
+// atajo en la compu: tecla N (o +) abre "Nuevo gasto"
+document.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat) return;
+  if (!['n', 'N', '+'].includes(ev.key)) return;
+  const t = ev.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if (document.querySelector('dialog[open]') || !S.people.length || cloudBooting) return;
+  ev.preventDefault(); editAppExpense(null);
+});
+
 /* Gasto nuevo o cargado en la app: monto, qué fue, grupo, quién pagó y cómo se divide */
 function editAppExpense(id){
   if (!id && S.people.length > 1 && !myId()) return askWhoAmI(() => editAppExpense(null));
@@ -4176,6 +4249,7 @@ function editAppExpense(id){
                         : [['half', 'A medias'], ...S.people.map(p => ['all:' + p.id, 'Todo de ' + p.name]), ['exact', 'A mano']];
   const cats = S.simpCats.filter(c => !S.excludedCats.includes(c));
   const simp0 = en ? en.simp : '';
+  const rec = e.recur && S.recur?.[e.recur] && !S.recur[e.recur].stopped ? S.recur[e.recur] : null;
   const dlg = $('#dlg');
   dlg.innerHTML = `<form method="dialog" class="qe" autocomplete="off">
     <h3>${isNew ? 'Nuevo gasto' : 'Editar gasto'}</h3>
@@ -4201,6 +4275,10 @@ function editAppExpense(id){
       <div class="field"><label>Categoría <span class="qe-auto" hidden>✨ automática</span></label><select name="simp"><option value="">Elegí…</option>${cats.map(c => `<option ${simp0 === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <div class="field"><label>Fecha</label><input type="date" name="date" value="${e.date}" required></div>
     </div>
+    ${rec ? `<div class="qe-rec">🔁 Se repite ${FREQ_LABEL[rec.freq]} <button class="bal-link" value="stoprec" formnovalidate>Dejar de repetir</button>
+      <label class="check" style="margin-top:4px"><input type="checkbox" name="recAll" checked> Aplicar los cambios también a los próximos</label></div>`
+    : `<div class="field"><label>Se repite</label>${pills('freq', [['', 'No'], ['month', 'Cada mes'], ['week', 'Cada semana'], ['year', 'Cada año']], '')}</div>
+    <div class="small qe-recwarn" hidden>Ojo: este grupo todavía viene de Splitwise. Si también lo cargan allá, se va a contar dos veces.</div>`}
     <div class="row" style="margin-top:12px;justify-content:flex-end">
       ${!isNew ? '<button class="btn danger" value="del" formnovalidate>Borrar</button>' : ''}
       <button class="btn sec" value="cancel" formnovalidate>Cancelar</button>
@@ -4244,6 +4322,7 @@ function editAppExpense(id){
       f['sh_' + o.id].value = r2(Math.max(0, cost - (parseFloat(ev.target.value) || 0)));
     }
     lastSplit = val('split');
+    const rw = f.querySelector('.qe-recwarn'); if (rw){ const g = groupOf(grp); rw.hidden = !(val('freq') && g && !g.app && S.imports[g.origin]); }
     const box = f.querySelector('.qe-sum');
     let okSum = true, txt = '', cls = 'qe-sum';
     if (shared && cost){
@@ -4284,7 +4363,8 @@ function editAppExpense(id){
   upd();
   setTimeout(() => { if (isNew) f.desc.focus(); }, 30);
   whenClosed(dlg, act => {
-    if (act === 'del'){ if (!confirm('¿Borrar este gasto?')) return; S.expenses = S.expenses.filter(x => x.id !== e.id); delete S.overrides[e.id]; save(); render(); return; }
+    if (act === 'del'){ if (!confirm(rec ? '¿Borrar este gasto? (los próximos se siguen cargando)' : '¿Borrar este gasto?')) return; S.expenses = S.expenses.filter(x => x.id !== e.id); delete S.overrides[e.id]; save(); render(); return; }
+    if (act === 'stoprec'){ if (!confirm(`¿Dejar de cargar "${rec.desc}" ${FREQ_LABEL[rec.freq]}? Lo ya cargado queda.`)) return; rec.stopped = true; save(); render(); toast('Listo, ya no se repite'); return; }
     if (act !== 'ok') return;
     const fd = new FormData(f);
     const cost = r2(parseFloat(fd.get('cost')) || 0);
@@ -4299,15 +4379,21 @@ function editAppExpense(id){
     const simp = fd.get('simp') || guessSimp(e.desc, grp) || (groupOf(grp)?.trip ? 'Viajes' : 'Otros');
     setOverride(e.id, { simp });
     try { localStorage.setItem(LASTGRP_KEY, grp); } catch(_){}
-    save(); render();
-    toast(isNew ? `Gasto cargado en ${originLabel(grp)}` : 'Gasto guardado');
+    const freq = fd.get('freq');
+    if (freq && !rec){
+      const rid = uid(); if (!S.recur) S.recur = {};
+      S.recur[rid] = { id: rid, freq, day: +e.date.slice(8), last: e.date, ...recurFields(e, simp) };
+      e.recur = rid;
+    } else if (rec && fd.get('recAll')) Object.assign(rec, recurFields(e, simp));
+    save(); runRecurring(); render();
+    toast(freq && !rec ? `Gasto cargado y programado ${FREQ_LABEL[freq]}` : isNew ? `Gasto cargado en ${originLabel(grp)}` : 'Gasto guardado');
   });
 }
 // botón flotante "+" para cargar un gasto desde cualquier pestaña
 function ensureFab(){
   let b = document.getElementById('fab');
   if (!b){
-    b = document.createElement('button'); b.id = 'fab'; b.className = 'fab'; b.title = 'Cargar un gasto'; b.setAttribute('aria-label', 'Cargar un gasto');
+    b = document.createElement('button'); b.id = 'fab'; b.className = 'fab'; b.title = 'Cargar un gasto (tecla N)'; b.setAttribute('aria-label', 'Cargar un gasto');
     b.textContent = '+'; b.onclick = () => editAppExpense(null);
     document.body.appendChild(b);
   }
@@ -5355,7 +5441,7 @@ function toUnits(s){
   }
   for (const [o, list] of Object.entries(byOrigin)) put('expG', o, list);
   (s.groups || []).forEach(g => put('groups', g.origin, g));
-  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed', 'presuLog'])
+  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed', 'presuLog', 'recur'])
     for (const [k, v] of Object.entries(s[sec] || {})) put(sec, k, v);
   // plan mensual: cada fijo, apartado y meta por separado (así dos cambios a la vez no se pisan)
   for (const [p, pr] of Object.entries(s.presu || {})) for (const f of ['fixed', 'funds', 'goals']) for (const [id, v] of Object.entries(pr?.[f] || {})) put('presu', p + '\u0002' + f + '\u0002' + id, v);
@@ -5381,7 +5467,7 @@ function toUnits(s){
 }
 function fromUnits(u, orderFrom){
   const s = DEFAULT_STATE();
-  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed', 'presu', 'presuLog']) s[k] = {};
+  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed', 'presu', 'presuLog', 'recur']) s[k] = {};
   s.expenses = []; const groups = [], planH = {}, planE = {}, planO = {};
   for (const [key, json] of Object.entries(u)){
     const [sec, k] = key.split('\u0001'), v = JSON.parse(json);
@@ -5436,7 +5522,7 @@ function threeWay(base, local, remote){
    No se descarta nada del archivo. Lo que está en los dos con distinto valor queda como en el archivo.
    No se suman: lo que es igual a lo que trae una app vacía, ni grupos que el archivo ya unió a otro (alias). */
 // partes en las que vale avisar si se cambiaron en dos lados a la vez (el resto se recalcula solo: importaciones, orden, etc.)
-const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'overrides', 'beca', 'budgets', 'fixed', 'presu', 'presuLog', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
+const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'recur', 'overrides', 'beca', 'budgets', 'fixed', 'presu', 'presuLog', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
 // nombre entendible de una parte de los datos, para avisar choques
 function describeUnit(key, ...states){
   const [sec, k] = key.split('\u0001');
@@ -5451,6 +5537,7 @@ function describeUnit(key, ...states){
   }
   if (sec === 'expG' || sec === 'groups') return `Grupo de Splitwise "${k}"`;
   if (sec === 'expM') return 'Un gasto manual';
+  if (sec === 'recur') return 'Un gasto programado';
   if (sec === 'overrides') return 'La corrección de un gasto';
   if (sec === 'beca') return `${typeof incomeTitle === 'function' ? incomeTitle() : 'Ingreso'} de ${k}`;
   if (sec === 'misc') return { people: 'Las personas del hogar', home: 'Los datos del hogar', simpCats: 'Las categorías' }[k] || 'La configuración';
