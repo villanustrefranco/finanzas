@@ -35,7 +35,36 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 #fileStatus{margin-left:auto;font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
 .sync-warn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fde2e2;color:#9b1c1c;padding:8px 16px;font-size:14px}
 .sync-warn span{flex:1;min-width:200px}
-.month-card .month-facts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px}
+.pulse{--st:var(--pos)} .pulse-warn{--st:var(--warn)} .pulse-bad{--st:var(--neg)}
+.pulse{border-left:5px solid var(--st)}
+.pulse-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.pulse-h h2{margin:0}
+.pulse-chip{background:color-mix(in srgb, var(--st) 16%, transparent);color:var(--st);font-weight:700;font-size:14px;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.pulse-bar{position:relative;height:22px;border-radius:11px;background:color-mix(in srgb, var(--muted) 16%, transparent);overflow:visible}
+.pulse-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:11px}
+.pb-spent{background:var(--st)}
+.pb-proj{background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--st) 45%, transparent) 0 6px, color-mix(in srgb, var(--st) 22%, transparent) 6px 12px)}
+.pulse-bar b{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;border-radius:2px}
+.pb-normal{background:var(--text,#222)} .pb-inc{background:var(--muted);opacity:.8}
+.pulse-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;color:var(--muted)}
+.pulse-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.lg-spent{background:var(--st)} .lg-proj{background:color-mix(in srgb, var(--st) 35%, transparent)} .lg-normal{background:var(--text,#222);width:3px!important} .lg-inc{background:var(--muted);width:3px!important}
+.pulse-line{margin:10px 0 0;font-size:15px}
+.kpi-btn{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.kpi-btn .kpi-more{color:var(--accent);margin-top:4px}
+.kpi-btn.open{border-color:var(--accent)}
+.lm-chart{display:flex;flex-direction:column;gap:2px}
+.lm-row{display:grid;grid-template-columns:minmax(120px,40%) 1fr 70px;align-items:center;gap:8px;background:none;border:0;padding:6px 4px;border-radius:6px;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.lm-row:hover{background:var(--accent-soft)}
+.lm-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.lm-lbl i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.lm-track{position:relative;height:14px}
+.lm-axis{position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--line)}
+.lm-track i{position:absolute;top:0;bottom:0;border-radius:3px}
+.lm-track i.up{left:50%;background:var(--neg)} .lm-track i.down{right:50%;background:var(--pos)}
+.lm-val{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.lm-foot{display:flex;justify-content:space-between;padding:6px 78px 0 calc(40% + 12px)}
+@media (max-width:600px){ .lm-foot{padding-left:4px;padding-right:4px} }
 .plan-save .big{font-size:20px;font-weight:700}
 .sync-warn.conflict{background:var(--warn-soft);color:var(--warn)}
 .hist-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}
@@ -413,7 +442,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11c';
+const APP_VERSION = '2026.12.11d';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -974,36 +1003,58 @@ const saveHiddenMonths = () => { try { localStorage.setItem('finanzas4b205.hidde
 const toggleMonth = m => { if (hiddenMonths.has(m)) hiddenMonths.delete(m); else hiddenMonths.add(m); saveHiddenMonths(); };
 const incomeFor = (personId, m) => personId === 'ALL' ? S.people.reduce((a, p) => a + incomeOf(p.id, m), 0) : incomeOf(personId, m);
 
-/* Tarjeta "resumen del mes": el último mes cerrado contra el promedio, qué categoría se movió más,
-   el gasto más grande, y cómo viene el mes en curso. Usa las mismas categorías y meses que cuentan en el Resumen. */
-function monthSummaryHtml(mat, cats, closed, lastClosed, cur){
-  if (!lastClosed || !cats.length) return '';
-  const P = ui.person, tot = m => cats.reduce((a, c) => a + (mat[m]?.[c] || 0), 0);
-  const prev = closed.filter(m => m < lastClosed).slice(-12);   // promedio de hasta 12 meses anteriores
+/* ---------- ¿Cómo viene el mes? (semáforo) ----------
+   Una pregunta: con lo gastado hasta hoy y lo que suele faltar, ¿cómo se cierra el mes?
+   Barra: lo gastado (lleno), hasta dónde llegaría al cierre (rayado) y una marca de lo normal a esta altura del mes. */
+function monthPulseHtml(cats, cur, curTotal){
+  const P = ui.person;
+  let M; try { M = budgetModel(P); } catch(e){ return ''; }
+  const rows = M.rows.filter(r => cats.includes(r.c));
+  if (!rows.length || !M.closed.length) return '';
+  // lo gastado es el mismo número del cuadro "Este mes" (incluye la comida de viajes); lo que el presupuesto no ve se suma igual a la proyección
+  const spentB = rows.reduce((a, r) => a + r.spent, 0), spent = curTotal ?? spentB;
+  const proj = Math.max(spent, rows.reduce((a, r) => a + r.proj, 0) + (spent - spentB));
+  const normal = rows.reduce((a, r) => a + r.st.mean * (r.frac ?? M.today / M.D), 0), avg = rows.reduce((a, r) => a + r.st.mean, 0);
+  const inc = incomeFor(P, cur), end = inc - proj;
+  // estado: contra el ingreso si lo hay; si no, contra lo que suelen gastar
+  const ref = inc > 0 ? inc : avg;
+  const st = inc > 0 ? (end < 0 ? 'bad' : end < inc * 0.05 ? 'warn' : 'good') : (proj > avg * 1.1 ? 'bad' : proj > avg * 0.95 ? 'warn' : 'good');
+  const chip = { good: '✓ Vas bien', warn: '! Vas justo', bad: '▲ Te estás pasando' }[st];
+  const max = Math.max(ref, proj, normal) * 1.04, pc = v => Math.min(100, v / max * 100);
+  const mName = MESES_LARGO[+cur.slice(5) - 1];
+  const vsNormal = spent - normal, vsTxt = Math.abs(vsNormal) < Math.max(20, normal * 0.05) ? 'lo normal para esta altura' : `${eur(Math.abs(vsNormal))} ${vsNormal > 0 ? 'más' : 'menos'} que lo normal a esta altura`;
+  return `<div class="panel pulse pulse-${st}">
+    <div class="pulse-h"><h2>¿Cómo viene ${mName}?</h2><span class="pulse-chip">${chip}</span></div>
+    <div class="pulse-bar" role="img" aria-label="Gastado ${eur(spent)}${inc > 0 ? ' de ' + eur(inc) : ''}">
+      <i class="pb-proj" style="width:${pc(proj)}%"></i><i class="pb-spent" style="width:${pc(spent)}%"></i>
+      <b class="pb-normal" style="left:${pc(normal)}%" title="Lo normal al día ${M.today}: ${eur(normal)}"></b>
+      ${inc > 0 ? `<b class="pb-inc" style="left:${pc(inc)}%" title="Ingreso: ${eur(inc)}"></b>` : ''}
+    </div>
+    <div class="pulse-legend small"><span><i class="lg-spent"></i>Gastado <b>${eur(spent)}</b></span><span><i class="lg-proj"></i>Al cierre ≈ <b>${eur(Math.round(proj / 10) * 10)}</b></span><span><i class="lg-normal"></i>Lo normal hoy</span>${inc > 0 ? `<span><i class="lg-inc"></i>Ingreso ${eur(inc)}</span>` : ''}</div>
+    <p class="pulse-line">${inc > 0 ? `A este ritmo cerrás ${mName} con <b class="${end >= 0 ? 'pos' : 'neg'}">${end >= 0 ? '+' : '−'}${eur(Math.abs(Math.round(end / 10) * 10))}</b> de saldo.` : `A este ritmo cerrás ${mName} en <b>${eur(Math.round(proj / 10) * 10)}</b>; lo habitual es ${eur(avg)}.`}
+      <span class="muted">Llevás ${vsTxt}.</span></p>
+  </div>`;
+}
+/* ---------- Mes pasado por categoría contra lo normal ----------
+   Barras que salen del centro: a la derecha (rojo) lo que se gastó de más, a la izquierda (verde) lo que se gastó de menos,
+   contra el promedio de hasta 12 meses anteriores. Tocar una categoría abre sus gastos de ese mes. */
+function lastMonthChartHtml(mat, cats, closed, lastClosed){
+  if (!lastClosed) return '';
+  const prev = closed.filter(m => m < lastClosed).slice(-12);
   if (!prev.length) return '';
-  const avgOf = c => prev.reduce((a, m) => a + (mat[m]?.[c] || 0), 0) / prev.length;
-  const last = tot(lastClosed), avg = prev.reduce((a, m) => a + tot(m), 0) / prev.length;
-  const diff = last - avg, pct = avg ? Math.round(diff / avg * 100) : 0;
-  const moves = cats.map(c => ({ c, d: (mat[lastClosed]?.[c] || 0) - avgOf(c) })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
-  const up = moves.find(x => x.d > 20), down = moves.find(x => x.d < -20);
-  const share = e => P === 'ALL' ? S.people.reduce((a, p) => a + e.sharesEUR[p.id], 0) : e.sharesEUR[P];
-  const big = allEnriched().filter(e => !e.excluded && monthOf(e.date) === lastClosed && cats.includes(isTripFood(e) ? TRIP_FOOD : e.simp) && share(e) > 0)
-    .sort((a, b) => share(b) - share(a))[0];
-  // mes en curso: lo gastado y la proyección del Presupuesto (lo gastado + lo que suele faltar a esta altura)
-  let proj = null;
-  try { const M = budgetModel(P); proj = M.rows.reduce((a, r) => a + r.proj, 0); } catch(e){}
-  const day = new Date().getDate(), soFar = tot(cur);
-  const who = P === 'ALL' ? (S.people.length === 2 ? 'Entre los dos gastaron' : 'Entre todos gastaron') : `${esc(S.people.find(p => p.id === P)?.name || '')} gastó`;
+  const rows = cats.map(c => { const avg = prev.reduce((a, m) => a + (mat[m]?.[c] || 0), 0) / prev.length, v = mat[lastClosed]?.[c] || 0; return { c, v, avg, d: v - avg }; })
+    .filter(r => r.v > 0.5 || r.avg > 0.5).sort((a, b) => b.d - a.d);
+  const max = Math.max(...rows.map(r => Math.abs(r.d)), 1);
+  const tot = rows.reduce((a, r) => a + r.v, 0), totAvg = rows.reduce((a, r) => a + r.avg, 0);
   const mName = MESES_LARGO[+lastClosed.slice(5) - 1];
-  const cls = Math.abs(pct) < 5 ? '' : diff > 0 ? 'neg' : 'pos';
-  return `<div class="panel month-card"><h2 style="margin-bottom:6px">📅 Cómo les fue en ${mName}</h2>
-    <p style="margin:0 0 6px">${who} <b>${eur(last)}</b>, <span class="${cls}">${Math.abs(pct) < 5 ? 'casi lo mismo que' : `${Math.abs(pct)}% ${diff > 0 ? 'más' : 'menos'} que`}</span> el promedio de los ${prev.length} meses anteriores (${eur(avg)}).</p>
-    <ul class="month-facts">
-      ${up ? `<li>Lo que más subió: <b>${esc(up.c)}</b>, ${eur(up.d)} arriba de lo habitual.</li>` : ''}
-      ${down ? `<li>Lo que más bajó: <b>${esc(down.c)}</b>, ${eur(-down.d)} abajo de lo habitual.</li>` : ''}
-      ${big ? `<li>El gasto más grande: <a href="#" data-big="1">${esc(big.desc)}</a> (${eur(share(big))}, ${+big.date.slice(8)}/${+big.date.slice(5, 7)}).</li>` : ''}
-      <li>${MESES_LARGO[+cur.slice(5) - 1][0].toUpperCase() + MESES_LARGO[+cur.slice(5) - 1].slice(1)} va en <b>${eur(soFar)}</b> al día ${day}${proj != null && proj > soFar + 1 ? `; a este ritmo terminaría cerca de <b>${eur(Math.round(proj / 10) * 10)}</b>` : ''}.</li>
-    </ul></div>`;
+  return `<div class="panel lm-panel"><h2 style="margin-bottom:2px">${mName[0].toUpperCase() + mName.slice(1)} contra lo normal</h2>
+    <p class="small muted" style="margin:0 0 10px">Cada categoría contra su promedio de los ${prev.length} meses anteriores. En total: ${eur(tot)}, <span class="${tot - totAvg > 0 ? 'neg' : 'pos'}">${tot - totAvg > 0 ? '+' : '−'}${eur(Math.abs(tot - totAvg))}</span>. Tocá una para ver sus gastos.</p>
+    <div class="lm-chart">${rows.map(r => `<button class="lm-row" data-lmcat="${esc(r.c)}">
+      <span class="lm-lbl"><i style="background:${catColor(r.c)}"></i>${esc(r.c)}</span>
+      <span class="lm-track"><span class="lm-axis"></span>${Math.abs(r.d) >= 1 ? `<i class="${r.d > 0 ? 'up' : 'down'}" style="width:${Math.abs(r.d) / max * 50}%"></i>` : ''}</span>
+      <span class="lm-val ${r.d > 1 ? 'neg' : r.d < -1 ? 'pos' : 'muted'}">${Math.abs(r.d) < 1 ? '=' : (r.d > 0 ? '+' : '−') + eurShort(Math.abs(r.d)) + ' €'}</span>
+    </button>`).join('')}</div>
+    <div class="lm-foot small muted"><span>← menos que lo normal</span><span>más que lo normal →</span></div></div>`;
 }
 const MESES_LARGO = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function renderResumen(main){
@@ -1036,8 +1087,7 @@ function renderResumen(main){
   const overMonths = saldo.filter(r => !r.current && !r.skip && r.saldo < 0).length;
   const shortM = m => MESES[+m.slice(5)-1] + ' ' + m.slice(2,4);
 
-  const monthCard = monthSummaryHtml(mat, cats, closed, lastClosed, cur);
-  setTimeout(() => { const a = main.querySelector('[data-big]'); if (a) a.onclick = ev => { ev.preventDefault(); openGastos({ month: lastClosed }); }; }, 0);
+  const monthCard = monthPulseHtml(cats, cur, totalOf(cur));
   main.innerHTML = `
   <div class="row" style="margin-bottom:14px">
     <label>Persona ${personSelect('selPerson', ui.person)}</label>
@@ -1053,12 +1103,13 @@ function renderResumen(main){
   <div class="kpis">
     ${hiddenHere.length || skipped.length ? `<div class="kpi-note small">${[hiddenHere.length ? `Sin contar ${hiddenHere.map(esc).join(", ")}` : "", skipped.length ? `${skipped.length} mes${skipped.length > 1 ? "es" : ""} fuera de la cuenta (${skipped.map(shortM).join(", ")})` : ""].filter(Boolean).join(" · ")}</div>` : ""}
     <div class="kpi"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div></div>
-    <div class="kpi"><div class="muted small">Mes pasado${lastClosed?` (${monthLabel(lastClosed)})`:''}</div><div class="v">${eur(lastClosed?totalOf(lastClosed):0)}</div>
-      ${lastClosed?`<div class="small ${saldo.find(r=>r.m===lastClosed).saldo>=0?'pos':'neg'}">saldo ${eur(saldo.find(r=>r.m===lastClosed).saldo)}</div>`:''}</div>
+    <button class="kpi kpi-btn ${ui.lastOpen ? 'open' : ''}" id="kpiLast" aria-expanded="${!!ui.lastOpen}"><div class="muted small">Mes pasado${lastClosed?` (${monthLabel(lastClosed)})`:''}</div><div class="v">${eur(lastClosed?totalOf(lastClosed):0)}</div>
+      ${lastClosed?`<div class="small ${saldo.find(r=>r.m===lastClosed).saldo>=0?'pos':'neg'}">saldo ${eur(saldo.find(r=>r.m===lastClosed).saldo)}</div>`:''}<div class="small kpi-more">${ui.lastOpen ? 'Ocultar categorías ▴' : 'Ver por categoría ▾'}</div></button>
     <div class="kpi"><div class="muted small">Promedio mensual (meses cerrados)</div><div class="v">${eur(avg)}</div></div>
     <div class="kpi"><div class="muted small">Saldo acumulado (meses cerrados)</div><div class="v ${accClosed>=0?'pos':'neg'}">${eur(accClosed)}</div>
       <div class="small muted">${overMonths ? `${overMonths} mes${overMonths>1?'es':''} con gasto mayor al ingreso` : 'ningún mes pasado del ingreso'}</div></div>
   </div>
+  ${ui.lastOpen ? lastMonthChartHtml(mat, cats, closed, lastClosed) : ''}
   <div class="panel"><h2>Gasto por mes vs. ingreso</h2>
     <div class="legend cat-toggle" id="spendLegend">
       ${allCats.map(c => { const on = !hiddenCats.has(c); return `<button data-cat="${esc(c)}" class="${on ? '' : 'off'}${c === TRIP_FOOD ? ' sub' : ''}" aria-pressed="${on}" title="${on ? 'Sacar' : 'Volver a sumar'} ${esc(c)}"><i style="background:${catColor(c)};width:10px;height:10px;border-radius:3px;display:inline-block"></i>${c === TRIP_FOOD ? '↳ Comida en viajes' : esc(c)}</button>`; }).join('')}
@@ -1091,6 +1142,8 @@ function renderResumen(main){
       <td class="num">${eur(saldo.filter(r=>!r.skip).reduce((a,r)=>a+r.gasto,0))}</td><td class="num">${eur(saldo.filter(r=>!r.skip).reduce((a,r)=>a+r.ingreso,0))}</td><td class="num">${eur(acc)}</td><td></td></tr>
     </tbody></table></div></div>`;
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
+  $('#kpiLast') && ($('#kpiLast').onclick = () => { ui.lastOpen = !ui.lastOpen; render(); });
+  main.querySelectorAll('[data-lmcat]').forEach(b => b.onclick = () => openGastos({ month: lastClosed, simp: b.dataset.lmcat }));
   $('#selYear').onchange = e => { ui.year = e.target.value; try { localStorage.setItem(YEAR_KEY, ui.year); } catch(e){} render(); };
   main.querySelectorAll('td.click').forEach(td => td.onclick = () => openGastos({ month: td.dataset.m, simp: td.dataset.c || '' }));
   main.querySelectorAll('#spendLegend button').forEach(b => {
@@ -1496,7 +1549,7 @@ function budgetModel(P){
     // si va muy atrasado respecto de lo habitual (ej. el alquiler todavía no se pagó), se asume que el gasto igual llega
     const behind = spent < st.mean * frac * 0.5;
     const proj = behind ? Math.max(spent, st.mean) : spent + Math.max(0, st.mean * (1 - frac));
-    return { c, vals, st, proposal, budget, target: budget ?? proposal, spent, proj };
+    return { c, vals, st, proposal, budget, target: budget ?? proposal, spent, proj, frac };
   });
   const income = incomeFor(P, cur);
   return { cur, today, D, closed, rows, income, method, win };
