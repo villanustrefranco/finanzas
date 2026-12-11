@@ -3948,7 +3948,7 @@ const PERSONAL = 'Manual';
 const LASTGRP_KEY = 'finanzas4b205.lastGrp';
 const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const personName = id => S.people.find(p => p.id === id)?.name || '?';
-// quién usa este dispositivo (Franco en su celu, Noah en el suyo): se guarda solo en este navegador
+// quién usa este dispositivo (cada persona en el suyo): se guarda solo en este navegador
 const YO_KEY = 'finanzas4b205.yo';
 const myId = () => { let v = ''; try { v = localStorage.getItem(YO_KEY) || ''; } catch(_){} return S.people.some(p => p.id === v) ? v : (S.people.length === 1 ? S.people[0].id : ''); };
 const setMyId = id => { try { localStorage.setItem(YO_KEY, id); } catch(_){} };
@@ -4099,7 +4099,7 @@ function editPayment(e){
    - si no, por palabras: "súper carrefour" → Supermercado si "carrefour" o "super" casi siempre fueron Supermercado */
 let descModel = null, descModelKey = '';
 const descKey = d => normTxt(d).replace(/\s*-\s*(\p{L}+)\s*$/u, (m, w) => S.people.some(p => normTxt(p.name) === w || normTxt(p.keyword) === w) ? '' : m).replace(/\s+/g, ' ').trim();
-// "mcdo - FRANCO" → "mcdo" (el nombre al final era para Splitwise)
+// "mcdo - ANA" → "mcdo" (el nombre al final era para Splitwise)
 const stripName = d => String(d || '').replace(/\s*-\s*(\p{L}+)\s*$/u, (m, w) => S.people.some(p => normTxt(p.name) === normTxt(w) || normTxt(p.keyword) === normTxt(w)) ? '' : m).trim();
 function getDescModel(){
   const key = S.expenses.length + '|' + S.savedAt;
