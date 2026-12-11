@@ -127,6 +127,90 @@ main{max-width:1400px;margin:0 auto;padding:20px}
 .bud-bar .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);margin-left:-1px;border-radius:1px}
 .bud-num{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:760px){ .bud-row{grid-template-columns:1fr auto} .bud-bar{grid-column:1 / -1;order:3} .bud-num{grid-column:1 / -1;order:4} }
+/* presupuesto: plan mensual (Este mes / Plan / Año) */
+.pres-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.pres-tabs{display:flex;gap:6px;margin-left:auto}
+.pres-tabs button{font:inherit;font-weight:600;font-size:13px;padding:5px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
+.pres-tabs button.on{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.pres-grid{display:grid;gap:16px;align-items:start}
+@media (min-width:900px){ .pres-grid{grid-template-columns:1fr 1fr} .pres-wide{grid-column:1 / -1} }
+.pres-grid .panel,#presBody > .panel{margin:0 0 0}
+#presBody > .panel{margin-bottom:16px}
+.pres-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:16px;margin:0 0 12px}
+.pres-h .status{font-size:12px;padding:2px 9px}
+.pl-flow{display:flex;height:32px;border-radius:9px;overflow:hidden;margin:4px 0 12px;background:var(--grid)}
+.pl-flow i{display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:700;font-size:13px;overflow:hidden;white-space:nowrap}
+.pl-flow i span{overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.pl-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media (max-width:640px){ .pl-steps{grid-template-columns:1fr 1fr} .pl-st.big{grid-column:1 / -1} }
+.pl-st{border-radius:10px;padding:9px 11px;background:var(--bg)}
+.pl-st .l{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.pl-st .l i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.pl-st .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.pl-st.big{background:color-mix(in srgb,var(--pos) 12%,var(--panel))}.pl-st.big .v{color:var(--pos)}
+.pl-rule{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.pl-rule b{color:var(--text)}
+.pl-left{margin-left:auto}
+.pl-leftover,.pl-start{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.pl-leftover{border-color:var(--pos)}
+.pres-leg{display:flex;flex-wrap:wrap;gap:4px 14px}
+.pres-leg span{display:inline-flex;align-items:center}
+.pres-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.pres-leg i.mk{width:3px;height:12px;border-radius:1px;background:var(--text)}
+.pres-fx-row{display:grid;grid-template-columns:22px 1fr auto 80px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pres-fx-row:first-child{border-top:0}
+.pres-fx-n{overflow:hidden;text-overflow:ellipsis}
+.pres-fx-v{text-align:right;font-variant-numeric:tabular-nums}
+.src{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.fx-tg{all:unset;cursor:pointer;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;font-weight:700}
+.fx-tg:hover{background:var(--accent-soft)}
+.env{display:grid;grid-template-columns:1fr auto;gap:5px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.env:first-of-type{border-top:0}
+.env-n{font-weight:600}
+.env-bar{grid-column:1 / -1;height:10px;background:var(--grid);border-radius:5px;overflow:hidden}
+.env-bar i{display:block;height:100%;border-radius:5px}
+.env-sep{font:inherit;font-size:12px;font-weight:600;border-radius:99px;padding:2px 10px;border:1px dashed var(--muted);background:none;color:var(--muted);cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
+.env-sep.on{border:1px solid transparent;background:color-mix(in srgb,var(--pos) 14%,var(--panel));color:var(--pos)}
+.env .lk{justify-self:end;font-size:12px}
+.pres-rows{display:grid}
+.pres-row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:140px 1fr 104px;gap:10px;align-items:center;padding:8px 4px;border-radius:6px;cursor:pointer}
+.pres-row:hover{background:var(--accent-soft)}
+.pres-row:focus-visible{outline:2px solid var(--accent)}
+.pres-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pres-lbl i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px}
+.pres-track{position:relative;height:14px;background:var(--grid);border-radius:5px}
+.pres-track i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.pres-track i.soft{opacity:.3}
+.pres-track b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--text)}
+.pres-num{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pres-num b{font-size:14px}
+.pres-num .status{padding:0 6px}
+@media (max-width:520px){ .pres-row{grid-template-columns:1fr auto;gap:6px 8px;padding:8px 2px} .pres-track{grid-column:1 / -1;order:3} .pres-tabs{margin-left:0;width:100%} .pres-tabs button{flex:1} .pl-left{margin-left:0;width:100%} }
+.pl-edit .pl-r{display:grid;grid-template-columns:1fr auto 90px 28px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.pl-edit .pl-r:first-of-type{border-top:0}
+.pl-edit .pl-r input:not([type=number]){width:100%;min-width:0}
+.pl-edit .pl-r b{text-align:right;font-variant-numeric:tabular-nums}
+.pl-box{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.pl-r2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pl-r2 + .pl-r2{margin-top:8px}
+.pl-r2 > input:not([type=number]):not([type=month]){flex:1;min-width:0}
+.pl-edit .pl-r2 > input[data-f=emoji][data-gl]{flex:none}
+.pl-r2 > .icon{margin-left:auto}
+.pl-calc{margin-left:auto;color:var(--accent);font-variant-numeric:tabular-nums}
+.pl-sug{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip-b{font:inherit;font-size:12px;font-weight:600;border-radius:99px;padding:3px 10px;border:1px solid var(--line);background:var(--panel);color:var(--accent);cursor:pointer}
+.chip-b:hover{background:var(--accent-soft)}
+.yr-row{display:grid;grid-template-columns:56px 1fr 74px;gap:10px;align-items:center;padding:7px 0}
+.yr-row.yr-cur{border-top:1px dashed var(--line);margin-top:4px;padding-top:10px}
+.yr-m{font-size:13px;color:var(--muted);text-transform:capitalize}
+.yr-track{position:relative;height:14px;background:var(--grid);border-radius:5px;display:flex;overflow:visible}
+.yr-track i{height:100%}
+.yr-track i:first-child{border-radius:5px 0 0 5px}
+.yr-track b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--text)}
+.yr-v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
+.yr-next{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.yr-next:first-of-type{border-top:0}
+.yr-ev{display:inline-block;background:var(--bg);border-radius:7px;padding:2px 8px;margin:0 6px 4px 0;font-size:13px}
 /* viajes */
 .trip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
 .trip-grid .panel{margin:0}
@@ -463,7 +547,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11f';
+const APP_VERSION = '2026.12.11g';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -503,6 +587,8 @@ const DEFAULT_STATE = () => ({
   overrides: {},
   imports: {},
   budgets: {},    // persona -> categoría -> monto mensual
+  presu: {},      // plan mensual por persona: fijos a mano, apartados y metas (ver planModel)
+  presuLog: {},   // 'persona|mes' -> { paid, sep, used, left }: lo pagado / separado / usado ese mes
   fixed: {},      // gastos fijos: clave -> true (sumado a mano) / false (sacado); los demás se detectan solos
   trips: {},      // origen -> { stops: [{name, lat, lon, from, to, match}], confirmed }
   tripCities: {}, // origen -> ciudades detectadas en las descripciones
@@ -1661,85 +1747,356 @@ function fixedModel(P, cur = currentMonth()){
   return { items, candidates, keys, paid: items.reduce((a, f) => a + f.paidV, 0), pending: items.reduce((a, f) => a + f.pending, 0) };
 }
 
-function renderPresupuesto(main){
-  const P = ui.person;
-  const M = budgetModel(P);
-  const { rows } = M;
-  const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
-  const spent = sum('spent'), proj = sum('proj'), target = sum('target');
-  const anyBudget = rows.some(r => r.budget != null);
-  const editable = P !== 'ALL';
-  const avgIncome = M.closed.length ? M.closed.reduce((a, m) => a + incomeFor(P, m), 0) / M.closed.length : M.income;
-  const status = (pj, t) => !t ? null : pj > t ? ['crit', '▲ Se pasa'] : pj > t * 0.9 ? ['warn', '! Justo'] : ['good', '✓ Bien'];
-  const scale = Math.max(...rows.map(r => Math.max(r.proj, r.target, r.spent)), 1);
+/* ---------- Presupuesto: el plan mensual ----------
+   Cada persona arma su plan: el ingreso se reparte en
+     fijos (los de Splitwise se detectan solos + los que se pagan por fuera, cargados a mano),
+     apartados (gastos que no son de todos los meses: se junta de a poco hasta la fecha),
+     ahorro y metas (fondo de emergencia, viajes de Planificar, metas con fecha o con €/mes)
+     y el día a día (topes por categoría).
+   S.presu[persona] = { fixed: {id: {name, amount, day}}, funds: {id: {...}}, goals: {id: {...}} }
+   S.presuLog['persona|mes'] = { paid: {id: true}, sep: {id: €}, used: {id: €}, left: {id, v} }
+   "Ambos" suma los planes de las dos personas y no se edita. */
+const NEED_CATS = new Set(['Vivienda y Fijos', 'Supermercado', 'Transporte', 'Articulos de Hogar']);
+const FUND_EVERY = [[12, 'una vez por año'], [6, 'cada 6 meses'], [3, 'cada 3 meses'], [0, 'cuando haga falta']];
+const presuOf = pid => { S.presu ??= {}; const p = (S.presu[pid] ??= {}); p.fixed ??= {}; p.funds ??= {}; p.goals ??= {}; return p; };
+const plog = (pid, m) => (S.presuLog ??= {})[pid + '|' + m] ?? {};
+const plogW = (pid, m) => { S.presuLog ??= {}; const l = (S.presuLog[pid + '|' + m] ??= {}); l.paid ??= {}; l.sep ??= {}; l.used ??= {}; return l; };
+const peopleOf = P => P === 'ALL' ? S.people.map(p => p.id) : [P];
+const addMonths = (m, n) => { let [y, mm] = m.split('-').map(Number); mm += n; while (mm > 12){ mm -= 12; y++; } while (mm < 1){ mm += 12; y--; } return `${y}-${String(mm).padStart(2, '0')}`; };
+const mesCorto = m => MESES_LARGO[+m.slice(5) - 1].slice(0, 3) + ' ' + m.slice(2, 4);
+// lo juntado en un apartado o meta hasta el mes `upTo` (inclusive): lo que ya había + lo separado + sobrantes − lo usado
+function envBalance(pid, id, base, upTo){
+  let v = +base || 0;
+  for (const [k, l] of Object.entries(S.presuLog || {})){
+    const [p, m] = k.split('|'); if (p !== pid || m > upTo) continue;
+    v += (l.sep?.[id] || 0) - (l.used?.[id] || 0) + (l.left?.id === id ? l.left.v : 0);
+  }
+  return v;
+}
+// meses hasta el próximo vencimiento de un apartado, contando este (si vence este mes, 1)
+function fundMonths(f, cur){
+  const every = +f.every || 12, c = +cur.slice(5), due = +f.month || c;
+  return ((due - c) % every + every) % every + 1;
+}
+function fundNext(f, cur){ return addMonths(cur, fundMonths(f, cur) - 1); }
 
-  main.innerHTML = `
-  <div class="toolbar">
-    <div class="row">
-      <label>Persona ${personSelect('selPerson', P)}</label>
-      <label>Basado en <select id="selWin">${[[3,'últimos 3 meses'],[6,'últimos 6 meses'],[12,'últimos 12 meses'],['all','todo el historial']].map(([v,l]) => `<option value="${v}" ${String(M.win)===String(v)?'selected':''}>${l}</option>`).join('')}</select></label>
-      <label>Criterio <select id="selMethod">${Object.entries(METHODS).map(([k,v]) => `<option value="${k}" ${M.method===k?'selected':''}>${v.label}</option>`).join('')}</select></label>
-    </div>
-    <span class="small muted" style="max-width:420px">${esc(METHODS[M.method].help)} ${M.closed.length} meses cerrados en la cuenta.</span>
-  </div>
+function planModel(P, cur = currentMonth()){
+  const M = presModel(P, cur);
+  const pids = peopleOf(P);
+  const fixedRows = [], funds = [], goals = [];
+  // fijos detectados en Splitwise
+  for (const f of M.F.items) fixedRows.push({ id: f.key, auto: true, name: f.name, day: f.isPaid ? +f.paid[0].date.slice(8, 10) : f.day, plan: f.isPaid ? f.paidV : f.amount,
+    paid: f.isPaid, paidV: f.paidV, late: f.late, real: f.isPaid ? f.paidV : f.amount });
+  for (const pid of pids){
+    const pr = S.presu?.[pid] || {}, lg = plog(pid, cur), sep = lg.sep || {};
+    for (const [id, f] of Object.entries(pr.fixed || {})){
+      const paid = !!lg.paid?.[id], late = !paid && M.today > (+f.day || 1) + 5 && cur === currentMonth();
+      fixedRows.push({ id, pid, auto: false, name: f.name, day: +f.day || 1, plan: +f.amount || 0, paid, paidV: paid ? +f.amount || 0 : 0, late, real: +f.amount || 0 });
+    }
+    for (const [id, f] of Object.entries(pr.funds || {})){
+      const bal = envBalance(pid, id, f.saved, prevMonth(cur)), every = +f.every;
+      const monthly = every ? Math.max(0, (+f.amount || 0) - bal) / fundMonths(f, cur) : +f.monthly || 0;
+      funds.push({ id, pid, ...f, bal: bal + (sep[id] || 0) - (lg.used?.[id] || 0) + (lg.left?.id === id ? lg.left.v : 0), monthly: Math.ceil(monthly), done: sep[id] != null, next: every ? fundNext(f, cur) : null });
+    }
+    for (const [id, g] of Object.entries(pr.goals || {})){
+      const bal = envBalance(pid, id, g.saved, prevMonth(cur));
+      const target = g.kind === 'emergency' ? Math.round((+g.months || 3) * (M.fixedPlan / pids.length + M.flexNormal / pids.length)) : +g.target || 0;
+      const left = Math.max(0, target - bal);
+      const monthly = g.date ? left / Math.max(1, monthRange(cur, g.date).length) : Math.min(left, +g.monthly || 0);
+      const curBal = bal + (sep[id] || 0) - (lg.used?.[id] || 0) + (lg.left?.id === id ? lg.left.v : 0);
+      const eta = !g.date && monthly > 0 ? addMonths(cur, Math.ceil(left / monthly) - 1) : null;
+      goals.push({ id, pid, ...g, target, bal: curBal, monthly: Math.ceil(monthly), done: sep[id] != null, eta });
+    }
+    // viajes de Planificar: lo que tiene que separar cada uno por mes
+    for (const t of M.trips.filter(t => t.pids.includes(pid))){
+      const id = 'viaje:' + t.id, bal = envBalance(pid, id, 0, prevMonth(cur));
+      goals.push({ id, pid, trip: true, name: t.name, emoji: '✈️', target: t.pp, date: t.start, bal: bal + (sep[id] || 0), monthly: Math.ceil(Math.max(0, t.pp - bal) / t.months), done: sep[id] != null });
+    }
+  }
+  const fixedPlan = fixedRows.reduce((a, f) => a + f.plan, 0), fixedReal = fixedRows.reduce((a, f) => a + f.real, 0);
+  const fundsM = funds.reduce((a, f) => a + f.monthly, 0), goalsM = goals.reduce((a, g) => a + g.monthly, 0);
+  const topes = M.rows.reduce((a, r) => a + r.tope, 0);
+  const income = M.income;
+  const flex = income - fixedReal - fundsM - goalsM;                 // para el día a día
+  const unassigned = income - fixedPlan - fundsM - goalsM - topes;  // lo que queda sin destino en el plan
+  const needs = fixedPlan + fundsM + M.rows.filter(r => NEED_CATS.has(r.c)).reduce((a, r) => a + r.tope, 0);
+  const wants = M.rows.filter(r => !NEED_CATS.has(r.c)).reduce((a, r) => a + r.tope, 0);
+  const left = flex - M.varSpent, endLeft = flex - M.varProj;
+  return { ...M, P, cur, fixedRows, funds, goals, fixedPlan, fixedReal, fundsM, goalsM, topes, flex, unassigned, needs, wants, savings: goalsM + Math.max(0, unassigned), left, endLeft };
+}
 
-  <div class="panel">
-    <h2>${monthLabel(M.cur)} · día ${M.today} de ${M.D}</h2>
-    <div class="kpis">
-      <div class="kpi"><div class="muted small">Gastado hasta hoy</div><div class="v">${eur(spent)}</div></div>
-      <div class="kpi"><div class="muted small">Proyección a fin de mes</div><div class="v">${eur(proj)}</div><div class="small muted">según cómo vienen gastando otros meses</div></div>
-      <div class="kpi"><div class="muted small">${anyBudget ? 'Presupuesto' : 'Propuesta de presupuesto'}</div><div class="v">${eur(target)}</div></div>
-      <div class="kpi"><div class="muted small">Saldo proyectado</div><div class="v ${M.income - proj >= 0 ? 'pos' : 'neg'}">${eur(M.income - proj)}</div><div class="small muted">ingreso ${eur(M.income)}</div></div>
-    </div>
-    <div class="bud-legend small muted"><span><i class="sw solid"></i>gastado</span><span><i class="sw soft"></i>proyección a fin de mes</span><span><i class="sw mark"></i>${anyBudget ? 'presupuesto (* = propuesta, sin definir)' : 'propuesta (todavía no definieron presupuesto)'}</span></div>
-    <div class="bud-rows">
-    ${rows.map(r => { const st = status(r.proj, r.target); return `
-      <div class="bud-row">
-        <div class="bud-name" title="${esc(r.c)}"><i style="background:${catColor(r.c)}"></i>${esc(r.c)}</div>
-        <div class="bud-bar" title="Gastado ${eur(r.spent)} · proyección ${eur(r.proj)} · ${r.budget == null ? 'propuesta' : 'presupuesto'} ${eur(r.target)}">
-          <div class="soft" style="width:${r.proj / scale * 100}%;background:${catColor(r.c)}"></div>
-          <div class="solid" style="width:${r.spent / scale * 100}%;background:${catColor(r.c)}"></div>
-          ${r.target ? `<div class="mark" style="left:${r.target / scale * 100}%"></div>` : ''}
-        </div>
-        <div class="bud-num">${eur(r.spent)} <span class="muted">→ ${eur(r.proj)} de ${eur(r.target)}${anyBudget && r.budget == null ? '*' : ''}</span></div>
-        <div>${st ? `<span class="status ${st[0]}">${st[1]}</span>` : ''}</div>
-      </div>`; }).join('')}
-    </div>
-  </div>
+/* día a día (todo lo que no es fijo ni Viajes) y viajes planeados de un mes */
+function presModel(P, cur = currentMonth()){
+  const isCur = cur === currentMonth(), today = isCur ? new Date().getDate() : daysInMonth(cur), D = daysInMonth(cur);
+  const F = fixedModel(P, cur);
+  const share = e => P === 'ALL' ? S.people.reduce((a, p) => a + (e.sharesEUR[p.id] || 0), 0) : (e.sharesEUR[P] || 0);
+  const mat = {}, idx = {};
+  for (const e of allEnriched()){
+    if (e.excluded || e.simp === 'Viajes' || F.keys.has(fixedKey(e))) continue;
+    const v = share(e); if (!(v > 0.005)) continue;
+    const mo = monthOf(e.date);
+    (mat[mo] ??= {})[e.simp] = (mat[mo][e.simp] || 0) + v;
+    ((idx[mo] ??= {})[e.simp] ??= []).push({ d: +e.date.slice(8, 10), v });
+  }
+  const dataMonths = Object.keys(mat).sort();
+  const closed = dataMonths.length && dataMonths[0] < cur ? monthRange(dataMonths[0], prevMonth(cur)).slice(-12) : [];
+  const cats = spendCats().filter(c => c !== 'Viajes' && (closed.some(m => mat[m]?.[c] > 0.5) || mat[cur]?.[c] > 0.5));
+  const rows = cats.map(c => {
+    const vals = closed.map(m => mat[m]?.[c] || 0), st = catStats(vals);
+    const typical = st.irregular ? st.mean : st.median, normal = ceil5(typical);
+    const budget = budgetOf(P, c), tope = budget ?? normal;
+    const spent = (idx[cur]?.[c] || []).reduce((a, x) => a + x.v, 0);
+    // a dónde llega: lo gastado + lo que suele faltar gastar después de este día del mes
+    const fracs = closed.map(m => {
+      const tot = mat[m]?.[c] || 0; if (!tot) return null;
+      const dd = Math.round(today / D * daysInMonth(m));
+      return (idx[m]?.[c] || []).filter(x => x.d <= dd).reduce((a, x) => a + x.v, 0) / tot;
+    }).filter(f => f != null);
+    const frac = isCur ? (fracs.length ? fracs.reduce((a, b) => a + b, 0) / fracs.length : today / D) : 1;
+    const proj = spent + Math.max(0, typical * (1 - frac));
+    return { c, st, normal, budget, tope, spent, proj };
+  }).filter(r => r.spent > 0.5 || r.tope >= 10 || r.budget != null);   // casi sin gastos (ej. lo que queda de Vivienda sin los fijos): solo si este mes hay algo
+  const trips = [];
+  for (const plan of Object.values(S.plans || {})){
+    if (plan.example) continue;
+    const start = planStart(plan), months = monthsUntil(start); if (!months) continue;
+    const pids = plan.travelers.map(x => x.personId).filter(pid => S.people.some(p => p.id === pid) && (P === 'ALL' || pid === P));
+    if (!pids.length) continue;
+    const t = planTotals(plan), n = plan.travelers.length || 1;
+    const pp = Math.max(0, t.max - t.status.pagado) / n;
+    if (pp > 0.5) trips.push({ id: plan.id, name: plan.name, pp, months, start: start.slice(0, 7), pids });
+  }
+  const varSpent = rows.reduce((a, r) => a + r.spent, 0), varProj = rows.reduce((a, r) => a + r.proj, 0);
+  const flexNormal = rows.reduce((a, r) => a + r.tope, 0);
+  const fixedPlan = F.items.reduce((a, f) => a + (f.isPaid ? f.paidV : f.amount), 0) + peopleOf(P).reduce((a, pid) => a + Object.values(S.presu?.[pid]?.fixed || {}).reduce((b, f) => b + (+f.amount || 0), 0), 0);
+  return { cur, today, D, F, rows, trips, varSpent, varProj, flexNormal, fixedPlan, income: incomeFor(P, cur), closed, mat };
+}
 
-  <div class="panel">
-    <div class="toolbar" style="margin-bottom:6px">
-      <div><h2 style="margin-bottom:4px">Definir presupuesto mensual${editable ? ` de ${esc(S.people.find(p => p.id === P).name)}` : ''}</h2>
-        <p class="small muted" style="margin:0">${editable ? 'La propuesta sale de lo que gastaron. Escribí tu número o tocá ↙ para usar la propuesta; se guarda solo.' : 'Elegí una persona para editar; la opción conjunta muestra la suma.'}</p></div>
-      ${editable ? `<div class="row"><button class="btn sec" id="fillAll">Usar propuestas en las vacías</button>${anyBudget ? '<button class="btn danger" id="clearBud">Borrar presupuesto</button>' : ''}</div>` : ''}
+const e0 = n => fmt0.format(Math.round(n)) + ' €';
+const pctOf = (v, t) => t > 0 ? Math.round(v / t * 100) : 0;
+function planFlowHtml(Q, title){
+  const parts = [['Fijos', Q.fixedPlan, 'var(--s1)'], ['Apartados', Q.fundsM, 'var(--s4)'], ['Ahorro', Q.goalsM, 'var(--s7)'], ['Día a día', Math.max(0, Q.income - Q.fixedPlan - Q.fundsM - Q.goalsM), 'var(--s3)']];
+  const tot = Math.max(Q.income, Q.fixedPlan + Q.fundsM + Q.goalsM, 1);
+  const st = !Q.income ? null : Q.unassigned < -1 ? ['crit', `▲ El plan se pasa ${e0(-Q.unassigned)}`] : Q.unassigned > 1 ? ['warn', `○ Sin destino ${e0(Q.unassigned)}`] : ['good', '✓ Todo el ingreso tiene destino'];
+  const n = pctOf(Q.needs, Q.income), w = pctOf(Q.wants, Q.income), s = pctOf(Q.savings, Q.income);
+  const rule = s >= 18 && n <= 55 ? ['good', '✓ 50/30/20'] : s < 10 ? ['crit', 'Ahorro bajo'] : ['warn', 'Cerca del 50/30/20'];
+  return `<div class="panel pres-card pres-wide">
+    <h2 class="pres-h">${title}${st ? `<span class="status ${st[0]}">${st[1]}</span>` : ''}</h2>
+    ${Q.income ? `<div class="pl-flow">${parts.map(p => p[1] > 0.5 ? `<i style="width:${p[1] / tot * 100}%;background:${p[2]}"><span>${p[0]}</span></i>` : '').join('')}</div>
+    <div class="pl-steps">
+      <div class="pl-st"><div class="l">Ingreso</div><div class="v">${e0(Q.income)}</div></div>
+      ${parts.slice(0, 3).map(p => `<div class="pl-st"><div class="l"><i style="background:${p[2]}"></i>${p[0] === 'Ahorro' ? 'Ahorro y metas' : p[0]}</div><div class="v">${p[1] > 0.5 ? '−' : ''}${e0(p[1])}</div></div>`).join('')}
+      <div class="pl-st big"><div class="l"><i style="background:var(--s3)"></i>Para el día a día</div><div class="v">${e0(parts[3][1])}</div></div>
     </div>
-    <div class="table-wrap sticky1"><table>
-      <thead><tr><th>Categoría</th><th>Últimos meses</th><th class="num">Promedio</th><th class="num">Mediana</th><th class="num">Conservadora</th><th class="num">Máximo</th><th class="num">Propuesta</th><th class="num">Presupuesto</th></tr></thead>
-      <tbody>${rows.map(r => `<tr>
-        <td><i class="dot" style="background:${catColor(r.c)}"></i>${esc(r.c)}${r.st.irregular ? ' <span class="tag" title="Gastaron en menos de la mitad de los meses: la propuesta usa el promedio, como un fondo que se junta de a poco">irregular</span>' : ''}</td>
-        <td>${sparkline(r.vals, catColor(r.c))}</td>
-        <td class="num">${eur0(r.st.mean)}</td><td class="num">${eur0(r.st.median)}</td><td class="num">${eur0(r.st.p90)}</td><td class="num muted">${eur0(r.st.max)}</td>
-        <td class="num"><b>${eur0(r.proposal)}</b></td>
-        <td class="num">${editable ? `<span class="row" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">
-          <button class="icon" data-use="${esc(r.c)}" title="Usar la propuesta">↙</button>
-          <input type="number" step="5" min="0" data-bud="${esc(r.c)}" value="${r.budget ?? ''}" placeholder="${r.proposal}" style="width:90px"></span>` : eur0(r.budget)}</td>
-      </tr>`).join('')}
-      <tr class="total"><td>Total</td><td></td><td class="num">${eur(rows.reduce((a, r) => a + r.st.mean, 0))}</td><td></td><td></td><td></td>
-        <td class="num">${eur(sum('proposal'))}</td><td class="num">${anyBudget ? eur(rows.reduce((a, r) => a + (r.budget || 0), 0)) : '–'}</td></tr>
-      </tbody></table></div>
-    <p class="small" style="margin:10px 0 0">Con ${anyBudget ? 'este presupuesto' : 'la propuesta'} (${eur(target)}/mes) e ingreso promedio de ${eur(avgIncome)},
-      ${avgIncome - target >= 0 ? `les quedaría un margen de <b class="pos">${eur(avgIncome - target)}</b> por mes para ahorrar.` : `se pasarían <b class="neg">${eur(target - avgIncome)}</b> por mes del ingreso.`}</p>
+    <div class="pl-rule small muted"><span>Necesidades <b>${n}%</b></span><span>Gustos <b>${w}%</b></span><span>Ahorro <b>${s}%</b></span><span class="status ${rule[0]}" title="Guía: 50% necesidades, 30% gustos, 20% ahorro">${rule[1]}</span>
+      ${Q.cur === currentMonth() ? `<span class="pl-left">Te quedan <b class="${Q.left >= 0 ? 'pos' : 'neg'}">${e0(Q.left)}</b>${Q.left > 0 ? ` · ≈ ${e0(Q.left / (Q.D - Q.today + 1))}/día` : ''}</span>` : ''}</div>`
+    : `<p class="muted" style="margin:0">Falta el ingreso de este mes. <button class="lk" data-go="beca">Cargarlo en ${esc(incomeTitle())} ›</button></p>`}
   </div>`;
+}
 
+function renderPresupuesto(main){
+  const P = ui.person, tab = ui.presTab || 'mes';
+  main.innerHTML = `
+  <div class="pres-top"><label>Persona ${personSelect('selPerson', P)}</label>
+    <span class="muted">${monthLabelLong(currentMonth())} · día ${new Date().getDate()} de ${daysInMonth(currentMonth())}</span>
+    <nav class="pres-tabs">${[['mes', 'Este mes'], ['plan', 'Plan'], ['anio', 'Año']].map(([k, l]) => `<button data-ptab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav></div>
+  <div id="presBody"></div>`;
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
-  $('#selWin').onchange = e => { ui.budgetWin = e.target.value === 'all' ? 'all' : +e.target.value; render(); };
-  $('#selMethod').onchange = e => { ui.budgetMethod = e.target.value; render(); };
+  main.querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { ui.presTab = b.dataset.ptab; render(); });
+  const body = $('#presBody');
+  ({ mes: presMes, plan: presPlan, anio: presAnio })[tab](body, P);
+  main.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { view = b.dataset.go; render(); });
+}
+const monthLabelLong = m => { const s = MESES_LARGO[+m.slice(5) - 1]; return s[0].toUpperCase() + s.slice(1); };
+
+/* --- Este mes --- */
+function presMes(body, P){
+  const Q = planModel(P), cur = Q.cur, mShort = MESES_LARGO[+cur.slice(5) - 1].slice(0, 3), editable = P !== 'ALL';
+  const nPend = Q.fixedRows.filter(f => !f.paid), anyLate = nPend.some(f => f.late);
+  const fxSt = !Q.fixedRows.length ? null : !nPend.length ? ['good', '✓ Todo pagado'] : [anyLate ? 'crit' : 'warn', `○ Falta pagar ${nPend.length} · ${e0(nPend.reduce((a, f) => a + f.plan, 0))}`];
+  const scale = Math.max(...Q.rows.map(r => Math.max(r.proj, r.tope, r.spent)), 1);
+  const rowSt = r => !r.tope ? null : r.spent > r.tope ? 'crit' : r.proj > r.tope * 1.05 ? 'warn' : null;
+  const barColor = s => s === 'crit' ? 'var(--neg)' : s === 'warn' ? 'var(--warn)' : 'var(--pos)';
+  const empty = !Q.funds.length && !Q.goals.length && !Q.fixedRows.some(f => !f.auto);
+  // sobrante del mes pasado: se manda a una meta o apartado
+  const prev = prevMonth(cur), lp = editable ? plog(P, prev) : {};
+  let leftHtml = '';
+  if (editable && !lp.left && !lp.leftSkip && (Q.goals.length || Q.funds.length)){
+    const Qp = planModel(P, prev), real = Qp.income - Qp.fixedReal - Qp.varSpent - Object.values(lp.sep || {}).reduce((a, b) => a + b, 0);
+    if (Qp.income && real > 5) leftHtml = `<div class="panel pres-card pres-wide pl-leftover"><span>🎉 ${monthLabelLong(prev)} cerró con <b class="pos">${e0(real)}</b> de sobra.</span>
+      <span class="row" style="gap:6px">Mandarlo a <select id="leftTo">${[...Q.goals.filter(g => !g.trip), ...Q.funds].map(g => `<option value="${esc(g.id)}">${esc((g.emoji ? g.emoji + ' ' : '') + g.name)}</option>`).join('')}</select>
+      <button class="btn" id="leftGo" data-v="${Math.round(real)}">Mandar</button><button class="icon" id="leftNo" title="No, dejarlo">✕</button></span></div>`;
+  }
+  const envRow = (g, kind) => {
+    const target = kind === 'fund' ? (+g.every ? +g.amount : null) : g.target;
+    const w = target ? Math.min(100, Math.max(0, g.bal) / target * 100) : Math.min(100, g.bal / Math.max(1, g.monthly * 6) * 100);
+    const sub = kind === 'fund' ? (+g.every ? `${e0(+g.amount)} en ${MESES_LARGO[(+g.month || 1) - 1]}` : 'cuando haga falta')
+      : g.kind === 'emergency' ? `${g.months || 3} meses de gastos` : g.trip ? `sale ${mesCorto(g.date)}` : g.date ? `${e0(g.target)} para ${mesCorto(g.date)}` : `${e0(g.target)}`;
+    const foot = target ? `${e0(g.bal)} de ${e0(target)}${g.eta ? ` · llegás en ${mesCorto(g.eta)}` : ''}${g.trip ? ' · viene de Planificar' : ''}` : `Hay ${e0(g.bal)}`;
+    return `<div class="env">
+      <span><span class="env-n">${g.emoji ? g.emoji + ' ' : ''}${esc(g.name)}</span> <span class="small muted">· ${sub}</span></span>
+      ${g.monthly > 0 || g.done ? `<button class="env-sep ${g.done ? 'on' : ''}" ${editable ? `data-sep="${esc(g.id)}" data-v="${g.monthly}"` : 'disabled'} title="${g.done ? 'Separado este mes (tocá para deshacer)' : 'Marcar como separado este mes'}">${g.done ? '✓ separado' : '○ separar'} ${e0(g.done ? plog(g.pid, cur).sep[g.id] : g.monthly)}</button>` : '<span class="small muted">listo ✓</span>'}
+      <div class="env-bar"><i style="width:${w}%;background:${kind === 'fund' ? 'var(--s4)' : 'var(--s7)'}"></i></div>
+      <span class="small muted">${foot}</span>${editable && kind === 'fund' ? `<button class="lk small" data-use="${esc(g.id)}">Usé plata de acá</button>` : ''}</div>`;
+  };
+  body.innerHTML = `${leftHtml}
+  <div class="pres-grid">
+    ${planFlowHtml(Q, `Plan de ${MESES_LARGO[+cur.slice(5) - 1]}`)}
+    ${empty && editable ? `<div class="panel pres-card pres-wide pl-start"><span>Armá tu plan: sumá los fijos que pagás por fuera, los apartados y tus metas de ahorro.</span><button class="btn" data-ptab2="plan">Armar el plan ›</button></div>` : ''}
+    <div class="panel pres-card">
+      <h2 class="pres-h">Fijos${fxSt ? `<span class="status ${fxSt[0]}">${fxSt[1]}</span>` : ''}</h2>
+      ${Q.fixedRows.length ? `<div class="pres-fx">${Q.fixedRows.map(f => `<div class="pres-fx-row">
+        ${f.auto || !editable ? `<span class="${f.paid ? 'pos' : f.late ? 'neg' : 'warn-t'}">${f.paid ? '✓' : '○'}</span>` : `<button class="fx-tg ${f.paid ? 'pos' : f.late ? 'neg' : 'warn-t'}" data-paid="${esc(f.id)}" title="${f.paid ? 'Pagado (tocá para deshacer)' : 'Marcar como pagado'}">${f.paid ? '✓' : '○'}</button>`}
+        <span class="pres-fx-n">${esc(f.name)} <span class="src">${f.auto ? 'Splitwise' : 'a mano'}</span></span>
+        <span class="small muted">${f.paid ? `${f.day} ${mShort}` : f.late ? 'atrasado' : `~${f.day} ${mShort}`}</span>
+        <span class="pres-fx-v ${f.paid ? '' : f.late ? 'neg' : 'warn-t'}">${eur(f.paid ? f.paidV : f.plan)}</span></div>`).join('')}</div>`
+      : '<p class="muted" style="margin:0">Todavía no hay fijos.</p>'}
+      <div class="small muted" style="margin-top:10px">Los de Splitwise se detectan solos; los que pagás por fuera los marcás con un toque.${editable ? ' <button class="lk" data-ptab2="plan">+ Agregar</button>' : ''}</div>
+    </div>
+    <div class="panel pres-card">
+      <h2 class="pres-h">Apartados${editable ? '<button class="lk" data-ptab2="plan">+ Agregar</button>' : ''}</h2>
+      ${Q.funds.length ? Q.funds.map(f => envRow(f, 'fund')).join('') : '<p class="muted" style="margin:0">Para gastos que no son de todos los meses: seguro anual, regalos, médico, ropa. Se junta de a poco.</p>'}
+    </div>
+    <div class="panel pres-card">
+      <h2 class="pres-h">Ahorro y metas${editable ? '<button class="lk" data-ptab2="plan">+ Nueva meta</button>' : ''}</h2>
+      ${Q.goals.length ? Q.goals.map(g => envRow(g, 'goal')).join('') : '<p class="muted" style="margin:0">Fondo de emergencia, viajes, compras grandes: cuánto separar por mes para llegar.</p>'}
+    </div>
+    <div class="panel pres-card">
+      <h2 class="pres-h">Día a día${editable ? '<button class="lk" data-ptab2="plan">Cambiar topes</button>' : ''}</h2>
+      ${Q.rows.length ? `<div class="pres-rows">${Q.rows.map(r => { const s = rowSt(r), col = barColor(s); return `
+       <button class="pres-row" data-cat="${esc(r.c)}" title="Gastado ${eur(r.spent)} · a fin de mes ~${eur(r.proj)} · tope ${eur(r.tope)}">
+         <span class="pres-lbl"><i style="background:${catColor(r.c)}"></i>${esc(r.c)}</span>
+         <span class="pres-track"><i class="soft" style="width:${Math.min(r.proj, scale) / scale * 100}%;background:${col}"></i><i style="width:${r.spent / scale * 100}%;background:${col}"></i>${r.tope ? `<b style="left:${r.tope / scale * 100}%"></b>` : ''}</span>
+         <span class="pres-num"><b>${eurShort(r.spent)}</b> de ${eurShort(r.tope)} €${s ? ` <span class="status ${s}">${s === 'crit' ? '▲' : '!'}</span>` : ''}</span>
+       </button>`; }).join('')}</div>
+       <div class="pres-leg small muted" style="margin-top:12px"><span><i style="background:var(--pos)"></i>gastado</span><span><i style="background:var(--pos);opacity:.3"></i>a dónde llega a fin de mes</span><span><i class="mk"></i>tope</span></div>`
+      : '<p class="muted" style="margin:0">Todavía no hay gastos este mes.</p>'}
+      <div class="small muted" style="margin-top:8px">Tocá una categoría para ver sus gastos. Los viajes van por sus metas.</div>
+    </div>
+  </div>`;
+  body.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => openGastos({ month: cur, simp: b.dataset.cat }));
+  body.querySelectorAll('[data-ptab2]').forEach(b => b.onclick = () => { ui.presTab = 'plan'; render(); });
   if (!editable) return;
+  body.querySelectorAll('[data-paid]').forEach(b => b.onclick = () => { const l = plogW(P, cur); if (l.paid[b.dataset.paid]) delete l.paid[b.dataset.paid]; else l.paid[b.dataset.paid] = true; save(); render(); });
+  body.querySelectorAll('[data-sep]').forEach(b => b.onclick = () => { const l = plogW(P, cur), id = b.dataset.sep; if (l.sep[id] != null) delete l.sep[id]; else l.sep[id] = +b.dataset.v; save(); render(); });
+  body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
+    const v = parseFloat(String(prompt('¿Cuánto usaste de este apartado este mes? (€)') || '').replace(',', '.'));
+    if (!(v > 0)) return; const l = plogW(P, cur); l.used[b.dataset.use] = (l.used[b.dataset.use] || 0) + v; save(); render(); });
+  $('#leftGo') && ($('#leftGo').onclick = () => { plogW(P, prev).left = { id: $('#leftTo').value, v: +$('#leftGo').dataset.v }; save(); render(); toast('Listo: sumado a la meta'); });
+  $('#leftNo') && ($('#leftNo').onclick = () => { plogW(P, prev).leftSkip = true; save(); render(); });
+}
+
+/* --- Plan: dónde se carga todo --- */
+function presPlan(body, P){
+  if (P === 'ALL'){ body.innerHTML = `${planFlowHtml(planModel(P), 'Plan de los dos')}<div class="panel"><p class="muted" style="margin:0">Elegí una persona arriba para armar o cambiar su plan. "Ambos" muestra la suma.</p></div>`; return; }
+  const Q = planModel(P), pr = presuOf(P), cur = Q.cur;
+  const mOpts = v => MESES_LARGO.map((m, i) => `<option value="${i + 1}" ${+v === i + 1 ? 'selected' : ''}>${m}</option>`).join('');
+  const num = (attr, v, ph = '', w = 90) => `<input type="number" min="0" step="1" inputmode="decimal" ${attr} value="${v ?? ''}" placeholder="${ph}" style="width:${w}px">`;
+  const auto = Q.fixedRows.filter(f => f.auto);
+  const SUG_FUNDS = [['Seguro del depto', 12], ['Regalos y fiestas', 12], ['Médico y dentista', 0], ['Ropa', 0], ['Impuestos y trámites', 12], ['Imprevistos', 0]];
+  const hasEm = Object.values(pr.goals).some(g => g.kind === 'emergency');
+  body.innerHTML = `<div class="pres-grid">
+   ${planFlowHtml(Q, `Plan de ${esc(S.people.find(p => p.id === P)?.name || '')}`)}
+   <div class="panel pres-card pres-wide pl-edit">
+     <h2 class="pres-h">💶 Ingreso <span class="muted small">${e0(Q.income)} por mes</span></h2>
+     <p class="small muted" style="margin:0">Sale de <button class="lk" data-go="beca">${esc(incomeTitle())}</button>. Cuando empiecen los sueldos, cambiá ahí a "cada uno el suyo" (Configuración) y cargá el tuyo.</p>
+   </div>
+   <div class="panel pres-card pl-edit">
+     <h2 class="pres-h">🔁 Fijos <span class="muted small">${e0(Q.fixedPlan)}/mes</span></h2>
+     ${auto.map(f => `<div class="pl-r"><span>${esc(f.name)} <span class="src">Splitwise</span></span><span class="small muted">día ${f.day}</span><b>${e0(f.plan)}</b><span></span></div>`).join('')}
+     <div class="small muted" style="margin:4px 0 10px"><button class="lk" id="fxEdit">Sacar o sumar de Splitwise</button></div>
+     ${Object.entries(pr.fixed).map(([id, f]) => `<div class="pl-r">
+       <input data-fx="${id}" data-f="name" value="${esc(f.name)}" placeholder="Nombre">
+       <label class="small muted">día ${num(`data-fx="${id}" data-f="day" max="31"`, f.day, '1', 54)}</label>
+       ${num(`data-fx="${id}" data-f="amount"`, f.amount, '€')}
+       <button class="icon" data-del="fixed:${id}" title="Sacar">🗑</button></div>`).join('')}
+     <button class="btn sec" id="addFx">+ Fijo que pago por fuera</button>
+     <div class="small muted" style="margin-top:6px">Ej.: seguro de salud, pase de transporte, celular, gimnasio.</div>
+   </div>
+   <div class="panel pres-card pl-edit">
+     <h2 class="pres-h">🧺 Apartados <span class="muted small">${e0(Q.fundsM)}/mes</span></h2>
+     ${Object.entries(pr.funds).map(([id, f]) => { const q = Q.funds.find(x => x.id === id); return `<div class="pl-box">
+       <div class="pl-r2"><input data-fd="${id}" data-f="name" value="${esc(f.name)}" placeholder="Nombre"><button class="icon" data-del="funds:${id}" title="Sacar">🗑</button></div>
+       <div class="pl-r2 small">
+         <select data-fd="${id}" data-f="every">${FUND_EVERY.map(([v, l]) => `<option value="${v}" ${+(f.every ?? 12) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+         ${+(f.every ?? 12) ? `<span>${num(`data-fd="${id}" data-f="amount"`, f.amount, '€', 80)} en <select data-fd="${id}" data-f="month">${mOpts(f.month)}</select></span>` : `<span>${num(`data-fd="${id}" data-f="monthly"`, f.monthly, '€', 70)} por mes</span>`}
+         <span>ya tengo ${num(`data-fd="${id}" data-f="saved"`, f.saved, '0', 70)}</span>
+         <b class="pl-calc">${e0(q?.monthly || 0)}/mes</b></div></div>`; }).join('')}
+     <div class="pl-sug">${SUG_FUNDS.filter(([n]) => !Object.values(pr.funds).some(f => f.name === n)).map(([n, e]) => `<button class="chip-b" data-addfd="${esc(n)}" data-e="${e}">+ ${esc(n)}</button>`).join('')}<button class="chip-b" data-addfd="" data-e="12">+ Otro</button></div>
+   </div>
+   <div class="panel pres-card pl-edit">
+     <h2 class="pres-h">🎯 Ahorro y metas <span class="muted small">${e0(Q.goalsM)}/mes</span></h2>
+     ${Object.entries(pr.goals).map(([id, g]) => { const q = Q.goals.find(x => x.id === id); return `<div class="pl-box">
+       <div class="pl-r2">${g.kind === 'emergency' ? '<b>🛟 Fondo de emergencia</b>' : `<input data-gl="${id}" data-f="emoji" value="${esc(g.emoji || '')}" placeholder="🎯" style="width:44px;text-align:center"><input data-gl="${id}" data-f="name" value="${esc(g.name)}" placeholder="Nombre de la meta">`}<button class="icon" data-del="goals:${id}" title="Sacar">🗑</button></div>
+       <div class="pl-r2 small">
+         ${g.kind === 'emergency' ? `<span><select data-gl="${id}" data-f="months">${[3, 4, 6].map(v => `<option value="${v}" ${+(g.months || 3) === v ? 'selected' : ''}>${v} meses</option>`).join('')}</select> de gastos = <b>${e0(q.target)}</b></span>`
+           : `<span>juntar ${num(`data-gl="${id}" data-f="target"`, g.target, '€', 80)}</span><span>para <input type="month" data-gl="${id}" data-f="date" value="${esc(g.date || '')}" min="${cur}" style="width:130px"></span>`}
+         ${g.date ? '' : `<span>separo ${num(`data-gl="${id}" data-f="monthly"`, g.monthly, '€', 70)} por mes</span>`}
+         <span>ya tengo ${num(`data-gl="${id}" data-f="saved"`, g.saved, '0', 80)}</span>
+         <b class="pl-calc">${e0(q?.monthly || 0)}/mes${q?.eta ? ` · llegás en ${mesCorto(q.eta)}` : ''}</b></div></div>`; }).join('')}
+     ${Q.goals.filter(g => g.trip).map(g => `<div class="pl-r"><span>✈️ ${esc(g.name)} <span class="src">Planificar</span></span><span class="small muted">sale ${mesCorto(g.date)}</span><b>${e0(g.monthly)}/mes</b><span></span></div>`).join('')}
+     <div class="pl-sug">${hasEm ? '' : '<button class="chip-b" id="addEm">+ 🛟 Fondo de emergencia</button>'}<button class="chip-b" id="addGl">+ Otra meta</button></div>
+   </div>
+   <div class="panel pres-card pl-edit">
+     <h2 class="pres-h">🛒 Día a día <span class="muted small">${e0(Q.topes)}/mes</span></h2>
+     <p class="small muted" style="margin:0 0 6px">Vacío = lo normal tuyo, se ajusta solo.</p>
+     ${Q.rows.map(r => `<div class="pl-r"><span><i class="dot" style="background:${catColor(r.c)}"></i>${esc(r.c)}</span><span class="small muted">normal ${e0(r.normal)}</span>${num(`data-tope="${esc(r.c)}" step="5"`, r.budget, r.normal)}<span></span></div>`).join('')}
+     ${Q.unassigned > 1 && Q.income ? `<p class="small" style="margin:10px 0 0">Te quedan <b class="warn-t">${e0(Q.unassigned)}</b> sin destino: sumalos a una meta o a un tope.</p>` : Q.unassigned < -1 ? `<p class="small" style="margin:10px 0 0">El plan pide <b class="neg">${e0(-Q.unassigned)}</b> más que el ingreso: bajá algún tope o meta.</p>` : ''}
+   </div>
+  </div>`;
+  const upd = () => { save(); const y = window.scrollY; render(); window.scrollTo(0, y); };
+  const val = el => el.type === 'number' ? (el.value === '' ? null : parseFloat(el.value)) : el.value;
+  const bind = (attr, sec) => body.querySelectorAll(`[data-${attr}]`).forEach(el => el.onchange = () => { const o = pr[sec][el.dataset[attr]]; const v = val(el); if (v == null || v === '') delete o[el.dataset.f]; else o[el.dataset.f] = el.dataset.f === 'every' || el.dataset.f === 'month' || el.dataset.f === 'months' ? +v : v; upd(); });
+  bind('fx', 'fixed'); bind('fd', 'funds'); bind('gl', 'goals');
+  body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const [sec, id] = b.dataset.del.split(':'); const n = pr[sec][id]?.name || 'esto'; if (confirm(`¿Sacar "${n}" del plan?`)){ delete pr[sec][id]; upd(); } });
+  $('#addFx').onclick = () => { pr.fixed[uid()] = { name: '', amount: null, day: 1 }; upd(); };
+  body.querySelectorAll('[data-addfd]').forEach(b => b.onclick = () => { pr.funds[uid()] = { name: b.dataset.addfd, every: +b.dataset.e, month: +cur.slice(5) }; upd(); });
+  $('#addEm') && ($('#addEm').onclick = () => { pr.goals[uid()] = { kind: 'emergency', name: 'Fondo de emergencia', emoji: '🛟', months: 3, monthly: 100 }; upd(); });
+  $('#addGl').onclick = () => { pr.goals[uid()] = { name: '', emoji: '🎯' }; upd(); };
+  $('#fxEdit').onclick = () => openFixedDialog(P);
   const setB = (c, v) => { const b = (S.budgets[P] ??= {}); if (v == null || isNaN(v)) delete b[c]; else b[c] = v; };
-  main.querySelectorAll('[data-bud]').forEach(inp => inp.onchange = () => { setB(inp.dataset.bud, inp.value === '' ? null : parseFloat(inp.value)); save(); render(); });
-  main.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { setB(b.dataset.use, rows.find(r => r.c === b.dataset.use).proposal); save(); render(); });
-  $('#fillAll').onclick = () => { rows.forEach(r => { if (r.budget == null) setB(r.c, r.proposal); }); save(); render(); toast('Listo: completé las categorías vacías con la propuesta'); };
-  $('#clearBud') && ($('#clearBud').onclick = () => { if (confirm('¿Borrar todo el presupuesto de esta persona?')){ S.budgets[P] = {}; save(); render(); } });
+  body.querySelectorAll('[data-tope]').forEach(inp => inp.onchange = () => { setB(inp.dataset.tope, inp.value === '' ? null : parseFloat(inp.value)); upd(); });
+  body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { view = b.dataset.go; render(); });
+}
+
+/* --- Año: los últimos meses (cómo cerraron) y lo que viene --- */
+function presAnio(body, P){
+  const cur = currentMonth(), past = [], next = [];
+  const mat = monthlyMatrix(P);
+  for (let i = 6; i >= 1; i--){
+    const m = addMonths(cur, -i), inc = incomeFor(P, m), sp = Object.values(mat[m] || {}).reduce((a, b) => a + b, 0), tr = mat[m]?.Viajes || 0;
+    if (inc || sp) past.push({ m, inc, sp, tr });
+  }
+  const Q = planModel(P);
+  const curSp = Object.values(mat[cur] || {}).reduce((a, b) => a + b, 0);
+  const max = Math.max(...past.map(r => Math.max(r.inc, r.sp)), Q.income, curSp, 1);
+  for (let i = 1; i <= 12; i++){
+    const m = addMonths(cur, i), ev = [];
+    for (const f of Q.funds) if (+f.every && fundNext(f, m) === m) ev.push(['🧺', f.name, +f.amount]);
+    for (const g of Q.goals) if (g.date === m && !g.trip) ev.push([g.emoji || '🎯', g.name, g.target]);
+    for (const t of Q.trips) if (t.start === m) ev.push(['✈️', t.name, t.pp * t.pids.length]);
+    for (const g of Q.goals) if (g.eta === m) ev.push(['🏁', `Llegás a ${g.name}`, g.target]);
+    if (ev.length) next.push({ m, ev });
+  }
+  const savedTot = Q.goals.reduce((a, g) => a + Math.max(0, g.bal), 0) + Q.funds.reduce((a, f) => a + Math.max(0, f.bal), 0);
+  const row = r => { const sal = r.inc - r.sp; return `<div class="yr-row">
+    <span class="yr-m">${mesCorto(r.m)}</span>
+    <span class="yr-track"><i style="width:${(r.sp - r.tr) / max * 100}%;background:var(--s-other)"></i><i style="width:${r.tr / max * 100}%;background:var(--s7)"></i>${r.inc ? `<b style="left:${r.inc / max * 100}%"></b>` : ''}</span>
+    <span class="yr-v ${sal >= 0 ? 'pos' : 'neg'}">${r.inc ? (sal >= 0 ? '+' : '−') + e0(Math.abs(sal)) : ''}</span></div>`; };
+  const avg = past.filter(r => r.inc).length ? past.filter(r => r.inc).reduce((a, r) => a + r.inc - r.sp, 0) / past.filter(r => r.inc).length : null;
+  body.innerHTML = `<div class="pres-grid">
+   <div class="panel pres-card">
+     <h2 class="pres-h">Cómo cerraron los meses${avg != null ? `<span class="status ${avg >= 0 ? 'good' : 'crit'}">${avg >= 0 ? '+' : '−'}${e0(Math.abs(avg))} por mes</span>` : ''}</h2>
+     ${past.map(row).join('')}
+     ${row({ m: cur, inc: Q.income, sp: curSp, tr: mat[cur]?.Viajes || 0 }).replace('yr-row', 'yr-row yr-cur').replace(/<span class="yr-v [a-z]+">[^<]*<\/span>/, '<span class="yr-v muted small">en curso</span>')}
+     <div class="pres-leg small muted" style="margin-top:10px"><span><i style="background:var(--s-other)"></i>gastado</span><span><i style="background:var(--s7)"></i>viajes</span><span><i class="mk"></i>ingreso</span><span>número: lo que sobró</span></div>
+   </div>
+   <div class="panel pres-card">
+     <h2 class="pres-h">Lo que viene${savedTot > 0.5 ? `<span class="muted small">juntado ${e0(savedTot)}</span>` : ''}</h2>
+     ${next.length ? '' : '<p class="muted" style="margin:0">Nada en los próximos 12 meses. Sumá apartados o metas en Plan.</p>'}${next.map(n => `<div class="yr-next"><span class="yr-m">${mesCorto(n.m)}</span><span>${n.ev.length ? n.ev.map(e => `<span class="yr-ev">${e[0]} ${esc(e[1])} <b>${e0(e[2])}</b></span>`).join('') : '<span class="muted small">—</span>'}</span></div>`).join('')}
+     <div class="small muted" style="margin-top:10px">Próximos 12 meses: vencimientos de apartados, metas y viajes planeados.</div>
+   </div>
+  </div>`;
 }
 
 function sparkline(vals, color){
@@ -4019,8 +4376,8 @@ function diffSummary(cur, old){
   for (const g of gc) if (!go_.has(g)) out.push(`Se quita el grupo "${g}"`);
   n(Object.keys(old.overrides || {}).length, Object.keys(cur.overrides || {}).length, 'Correcciones de gastos');
   n(Object.keys(old.beca || {}).length, Object.keys(cur.beca || {}).length, `Meses con ${typeof incomeTitle === 'function' ? incomeTitle().toLowerCase() : 'ingreso'}`);
-  const cfg = ['home', 'people', 'simpCats', 'excludedCats', 'catMap', 'rates', 'budgets', 'fixed'].filter(k => JSON.stringify(cur[k]) !== JSON.stringify(old[k]));
-  if (cfg.length) out.push('Cambia parte de la configuración (' + cfg.map(k => ({ home: 'hogar', people: 'personas', simpCats: 'categorías', excludedCats: 'categorías', catMap: 'categorías de Splitwise', rates: 'monedas', budgets: 'presupuestos', fixed: 'gastos fijos' }[k])).filter((x, i, a) => a.indexOf(x) === i).join(', ') + ')');
+  const cfg = ['home', 'people', 'simpCats', 'excludedCats', 'catMap', 'rates', 'budgets', 'fixed', 'presu', 'presuLog'].filter(k => JSON.stringify(cur[k]) !== JSON.stringify(old[k]));
+  if (cfg.length) out.push('Cambia parte de la configuración (' + cfg.map(k => ({ home: 'hogar', people: 'personas', simpCats: 'categorías', excludedCats: 'categorías', catMap: 'categorías de Splitwise', rates: 'monedas', budgets: 'presupuestos', fixed: 'gastos fijos', presu: 'plan mensual', presuLog: 'plan mensual' }[k])).filter((x, i, a) => a.indexOf(x) === i).join(', ') + ')');
   return out;
 }
 const BACKUP_REASONS = { 'restaurar': 'antes de volver a una copia', 'borrar-todo': 'antes de borrar todo', 'unir-grupos': 'antes de unir grupos', 'borrar-grupo': 'antes de borrar un grupo',
@@ -4558,8 +4915,10 @@ function toUnits(s){
   }
   for (const [o, list] of Object.entries(byOrigin)) put('expG', o, list);
   (s.groups || []).forEach(g => put('groups', g.origin, g));
-  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed'])
+  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed', 'presuLog'])
     for (const [k, v] of Object.entries(s[sec] || {})) put(sec, k, v);
+  // plan mensual: cada fijo, apartado y meta por separado (así dos cambios a la vez no se pisan)
+  for (const [p, pr] of Object.entries(s.presu || {})) for (const f of ['fixed', 'funds', 'goals']) for (const [id, v] of Object.entries(pr?.[f] || {})) put('presu', p + '\u0002' + f + '\u0002' + id, v);
   // cada plan se separa en partes (datos generales, cada ciudad, cada ítem, cada viajero, cada lugar):
   // así si dos personas cambian cosas distintas del mismo plan a la vez, se combinan en vez de pisarse
   for (const [pid, plan] of Object.entries(s.plans || {})){
@@ -4582,7 +4941,7 @@ function toUnits(s){
 }
 function fromUnits(u, orderFrom){
   const s = DEFAULT_STATE();
-  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed']) s[k] = {};
+  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed', 'presu', 'presuLog']) s[k] = {};
   s.expenses = []; const groups = [], planH = {}, planE = {}, planO = {};
   for (const [key, json] of Object.entries(u)){
     const [sec, k] = key.split('\u0001'), v = JSON.parse(json);
@@ -4591,6 +4950,7 @@ function fromUnits(u, orderFrom){
     else if (sec === 'groups') groups.push(v);
     else if (sec === 'budgets'){ const [p, c] = k.split('\u0002'); (s.budgets[p] ??= {})[c] = v; }
     else if (sec === 'misc') s[k] = v;
+    else if (sec === 'presu'){ const [p, f, id] = k.split('\u0002'); ((s.presu[p] ??= {})[f] ??= {})[id] = v; }
     else if (sec === 'planH') planH[k] = v;
     else if (sec === 'planO') planO[k] = v;
     else if (sec === 'planE'){ const [pid, f, id] = k.split('\u0002'); ((planE[pid] ??= {})[f] ??= []).push([id, v]); }
@@ -4636,7 +4996,7 @@ function threeWay(base, local, remote){
    No se descarta nada del archivo. Lo que está en los dos con distinto valor queda como en el archivo.
    No se suman: lo que es igual a lo que trae una app vacía, ni grupos que el archivo ya unió a otro (alias). */
 // partes en las que vale avisar si se cambiaron en dos lados a la vez (el resto se recalcula solo: importaciones, orden, etc.)
-const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'overrides', 'beca', 'budgets', 'fixed', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
+const CONFLICT_SECS = new Set(['planH', 'planE', 'expM', 'overrides', 'beca', 'budgets', 'fixed', 'presu', 'presuLog', 'misc', 'catMap', 'rates', 'trips', 'tripColors']);
 // nombre entendible de una parte de los datos, para avisar choques
 function describeUnit(key, ...states){
   const [sec, k] = key.split('\u0001');
@@ -4656,6 +5016,8 @@ function describeUnit(key, ...states){
   if (sec === 'misc') return { people: 'Las personas del hogar', home: 'Los datos del hogar', simpCats: 'Las categorías' }[k] || 'La configuración';
   if (sec === 'budgets') return 'Un presupuesto';
   if (sec === 'fixed') return 'Un gasto fijo';
+  if (sec === 'presu'){ const [p, f, id] = k.split('\u0002'); const el = states.map(st => st?.presu?.[p]?.[f]?.[id]).find(Boolean); return `Plan mensual: ${({ fixed: 'fijo', funds: 'apartado', goals: 'meta' })[f] || f} "${el?.name || id}"`; }
+  if (sec === 'presuLog') return `Plan mensual: lo separado o pagado en ${k.split('|')[1] || k}`;
   return 'La configuración';
 }
 function firstMerge(local, remote){
