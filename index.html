@@ -544,7 +544,11 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .qe{width:400px;max-width:100%}
 .qe h3{margin-bottom:4px}
 .qe [hidden]{display:none!important}
+.who-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.who-btns .btn{padding:14px;font-size:16px;font-weight:600}
 .qe .field > label{font-size:12px;color:var(--muted)}
+.qe-desc{width:100%;font-size:17px;padding:10px 12px;margin:4px 0 2px}
+.qe-auto{font-size:11px;color:var(--accent);margin-left:4px}
 .qe-amt{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:6px 0 14px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .qe-amt input{width:170px;min-width:0;border:0;background:none;text-align:right;font-size:34px;font-weight:700;padding:2px 0;outline:none;-moz-appearance:textfield}
 .qe-amt input::-webkit-outer-spin-button,.qe-amt input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -598,7 +602,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11h';
+const APP_VERSION = '2026.12.11j';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -3944,7 +3948,21 @@ const PERSONAL = 'Manual';
 const LASTGRP_KEY = 'finanzas4b205.lastGrp';
 const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const personName = id => S.people.find(p => p.id === id)?.name || '?';
-const meId = () => (ui.person && ui.person !== 'ALL' && S.people.some(p => p.id === ui.person)) ? ui.person : S.people[0]?.id;
+// quién usa este dispositivo (Franco en su celu, Noah en el suyo): se guarda solo en este navegador
+const YO_KEY = 'finanzas4b205.yo';
+const myId = () => { let v = ''; try { v = localStorage.getItem(YO_KEY) || ''; } catch(_){} return S.people.some(p => p.id === v) ? v : (S.people.length === 1 ? S.people[0].id : ''); };
+const setMyId = id => { try { localStorage.setItem(YO_KEY, id); } catch(_){} };
+const meId = () => myId() || ((ui.person && ui.person !== 'ALL' && S.people.some(p => p.id === ui.person)) ? ui.person : S.people[0]?.id);
+// la primera vez que se carga un gasto en este dispositivo, pregunta quién sos
+function askWhoAmI(then){
+  const dlg = $('#dlg');
+  dlg.innerHTML = `<form method="dialog" class="qe"><h3>¿Quién sos en este dispositivo?</h3>
+    <p class="small muted" style="margin-top:0">Así, cuando cargues un gasto, aparece por defecto que pagaste vos. Lo podés cambiar en Configuración.</p>
+    <div class="who-btns">${S.people.map(p => `<button class="btn sec" value="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn sec" value="cancel" formnovalidate style="background:none">Cancelar</button></div></form>`;
+  dlg.showModal();
+  whenClosed(dlg, v => { if (!S.people.some(p => p.id === v)) return; setMyId(v); toast(`Listo: en este dispositivo sos ${personName(v)}`); then && then(); });
+}
 const originLabel = o => o === PERSONAL ? 'Personal' : o;
 function rawFromApp(paidBy, cost, shares){
   return Object.fromEntries(S.people.map(p => [p.id, r2((p.id === paidBy ? cost : 0) - (shares[p.id] || 0))]));
@@ -4076,16 +4094,64 @@ function editPayment(e){
   });
 }
 // categoría sugerida: la que tuvo la última vez un gasto con la misma descripción
+/* Aprende de todo lo cargado (Splitwise y app) para completar solo:
+   - descripción igual a una anterior → su categoría y si fue personal o de un grupo
+   - si no, por palabras: "súper carrefour" → Supermercado si "carrefour" o "super" casi siempre fueron Supermercado */
+let descModel = null, descModelKey = '';
+const descKey = d => normTxt(d).replace(/\s*-\s*(\p{L}+)\s*$/u, (m, w) => S.people.some(p => normTxt(p.name) === w || normTxt(p.keyword) === w) ? '' : m).replace(/\s+/g, ' ').trim();
+// "mcdo - FRANCO" → "mcdo" (el nombre al final era para Splitwise)
+const stripName = d => String(d || '').replace(/\s*-\s*(\p{L}+)\s*$/u, (m, w) => S.people.some(p => normTxt(p.name) === normTxt(w) || normTxt(p.keyword) === normTxt(w)) ? '' : m).trim();
+function getDescModel(){
+  const key = S.expenses.length + '|' + S.savedAt;
+  if (descModel && descModelKey === key) return descModel;
+  const names = new Set(S.people.flatMap(p => [p.name, p.keyword, ...p.aliases.flatMap(a => a.split(/\s+/))]).map(normTxt));
+  const words = {}, exact = {}, freq = {};
+  for (const e of allEnriched()){    // de lo más nuevo a lo más viejo
+    if (e.excluded || e.kind === 'pago') continue;
+    const trip = groupOf(e.origin)?.trip;
+    const cat = trip ? (S.catMap[e.cat] && !S.excludedCats.includes(S.catMap[e.cat]) ? S.catMap[e.cat] : '') : e.simp;
+    const k = descKey(e.desc); if (!k) continue;
+    if (!trip){
+      freq[k] = (freq[k] || 0) + 1;
+      if (!exact[k]){
+        const who = S.people.filter(p => (e.shares[p.id] || 0) > 0).map(p => p.id);
+        const raws = Object.values(e.raw || {});
+        const personal = e.origin === PERSONAL || (who.length === 1 && raws.every(v => Math.abs(v) < 0.01));
+        exact[k] = { cat: e.simp, desc: stripName(e.desc), origin: personal ? PERSONAL : e.origin, owner: who[0], cost: e.cost };
+      }
+    }
+    if (!cat) continue;
+    for (const w of new Set(k.split(/[^a-z0-9ñ]+/))){
+      if (w.length < 3 || STOPWORDS.has(w) || names.has(w) || /^\d+$/.test(w)) continue;
+      (words[w] ??= {})[cat] = (words[w][cat] || 0) + 1;
+    }
+  }
+  const top = Object.entries(freq).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 150).map(([k]) => exact[k].desc || k);
+  descModel = { words, exact, top }; descModelKey = key;
+  return descModel;
+}
+// lo que se puede completar a partir de la descripción
+function guessFromDesc(desc){
+  const m = getDescModel(), k = descKey(desc);
+  if (!k) return null;
+  if (m.exact[k]) return { ...m.exact[k], sure: true };
+  const score = {};
+  for (const w of new Set(k.split(/[^a-z0-9ñ]+/))){
+    const c = m.words[w]; if (!c) continue;
+    const tot = Object.values(c).reduce((a, n) => a + n, 0);
+    for (const [cat, n] of Object.entries(c)) score[cat] = (score[cat] || 0) + n / tot * Math.min(1, tot / 3);
+  }
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= 0.5 ? { cat: best[0], sure: false } : null;
+}
 function guessSimp(desc, origin){
-  const g = groupOf(origin);
-  if (g?.trip) return 'Viajes';
-  const d = normTxt(desc).trim(); if (!d) return '';
-  const hit = allEnriched().find(e => !e.excluded && normTxt(e.desc).trim() === d);
-  return hit ? hit.simp : '';
+  if (groupOf(origin)?.trip) return 'Viajes';
+  return guessFromDesc(desc)?.cat || '';
 }
 
 /* Gasto nuevo o cargado en la app: monto, qué fue, grupo, quién pagó y cómo se divide */
 function editAppExpense(id){
+  if (!id && S.people.length > 1 && !myId()) return askWhoAmI(() => editAppExpense(null));
   const isNew = !id;
   const me = meId();
   let lastG = PERSONAL; try { lastG = localStorage.getItem(LASTGRP_KEY) || PERSONAL; } catch(_){}
@@ -4113,9 +4179,10 @@ function editAppExpense(id){
   const dlg = $('#dlg');
   dlg.innerHTML = `<form method="dialog" class="qe" autocomplete="off">
     <h3>${isNew ? 'Nuevo gasto' : 'Editar gasto'}</h3>
+    <input class="qe-desc" name="desc" value="${esc(e.desc)}" placeholder="¿Qué fue? Ej. súper, alquiler…" list="qeDescs" enterkeyhint="next" required>
+    <datalist id="qeDescs">${getDescModel().top.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
     <div class="qe-amt"><input type="number" step="0.01" min="0" name="cost" value="${e.cost || ''}" placeholder="0,00" inputmode="decimal" required>
       <select name="cur">${Object.keys(S.rates).map(c => `<option ${e.cur === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    <div class="field"><label>¿Qué fue?</label><input name="desc" value="${esc(e.desc)}" placeholder="Ej. Súper Carrefour" required></div>
     <div class="field"><label>Grupo</label><select name="grp">
       <option value="${PERSONAL}" ${e.origin === PERSONAL ? 'selected' : ''}>👤 Personal (no se comparte)</option>
       ${groups.map(g => `<option value="${esc(g.origin)}" ${e.origin === g.origin ? 'selected' : ''}>${g.trip ? '✈️' : '🏠'} ${esc(g.origin)}</option>`).join('')}
@@ -4131,7 +4198,7 @@ function editAppExpense(id){
       <div class="qe-sum"></div>
     </div>
     <div class="row">
-      <div class="field"><label>Categoría</label><select name="simp"><option value="">Elegí…</option>${cats.map(c => `<option ${simp0 === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="field"><label>Categoría <span class="qe-auto" hidden>✨ automática</span></label><select name="simp"><option value="">Elegí…</option>${cats.map(c => `<option ${simp0 === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <div class="field"><label>Fecha</label><input type="date" name="date" value="${e.date}" required></div>
     </div>
     <div class="row" style="margin-top:12px;justify-content:flex-end">
@@ -4194,12 +4261,30 @@ function editAppExpense(id){
   };
   f.addEventListener('input', upd); f.addEventListener('change', upd);
   // al escribir la descripción, sugiere la categoría (si no se eligió a mano)
-  let simpTouched = !!simp0;
-  f.simp.addEventListener('change', () => { simpTouched = true; });
-  const sugg = () => { if (simpTouched) return; const g = guessSimp(f.desc.value, f.grp.value); if (g && cats.includes(g)) f.simp.value = g; };
+  // mientras escribís qué fue: categoría sola y, si ya lo cargaron antes, si fue personal o de un grupo
+  let simpTouched = !!simp0, grpTouched = !isNew;
+  f.simp.addEventListener('change', () => { simpTouched = true; f.querySelector('.qe-auto').hidden = true; });
+  f.grp.addEventListener('change', () => { grpTouched = true; });
+  const sugg = () => {
+    const gs = guessFromDesc(f.desc.value);
+    if (!grpTouched && gs?.sure && gs.origin && (gs.origin === PERSONAL || [...f.grp.options].some(o => o.value === gs.origin)) && f.grp.value !== gs.origin){
+      f.grp.value = gs.origin;
+      if (gs.origin === PERSONAL && gs.owner){ const r = f.querySelector(`input[name=owner][value="${gs.owner}"]`); if (r && gs.owner === me) r.checked = true; }
+      upd();
+    }
+    if (!f.cost.value && gs?.sure && gs.cost) f.cost.placeholder = String(gs.cost).replace('.', ',');
+    else if (!gs?.sure) f.cost.placeholder = '0,00';
+    if (simpTouched) return;
+    const g = guessSimp(f.desc.value, f.grp.value);
+    f.simp.value = g && cats.includes(g) ? g : '';
+    f.querySelector('.qe-auto').hidden = !f.simp.value;
+  };
+  let st; f.desc.addEventListener('input', () => { clearTimeout(st); st = setTimeout(sugg, 150); });
   f.desc.addEventListener('change', sugg); f.grp.addEventListener('change', sugg);
+  // Enter en "qué fue" pasa al monto
+  f.desc.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); f.cost.focus(); } });
   upd();
-  setTimeout(() => { if (isNew) f.cost.focus(); }, 30);
+  setTimeout(() => { if (isNew) f.desc.focus(); }, 30);
   whenClosed(dlg, act => {
     if (act === 'del'){ if (!confirm('¿Borrar este gasto?')) return; S.expenses = S.expenses.filter(x => x.id !== e.id); delete S.overrides[e.id]; save(); render(); return; }
     if (act !== 'ok') return;
@@ -4638,6 +4723,8 @@ function renderConfig(main){
       <label class="small">Cómo llaman al ingreso <input id="homeInc" value="${esc(S.home.incomeName)}" style="width:110px"></label>
       <label class="small">Ingreso <select id="homeMode"><option value="each" ${S.home.income !== 'same' ? 'selected' : ''}>cada uno el suyo</option><option value="same" ${S.home.income === 'same' ? 'selected' : ''}>el mismo para todos</option></select></label></div></div>
   <div class="panel"><h2>Personas <button class="btn sec small-btn" id="addPerson">+ Agregar</button></h2>
+    ${S.people.length > 1 ? `<div class="row" style="margin-bottom:10px"><label class="small"><b>En este dispositivo sos</b> <select id="yoSel"><option value="">Sin elegir</option>${S.people.map(p => `<option value="${esc(p.id)}" ${myId() === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <span class="small muted">Al cargar un gasto, aparece que pagaste vos.</span></div>` : ''}
     <p class="muted small">Alias = nombre exacto de la columna en el CSV (separá varios con coma). La palabra clave se busca en la descripción cuando el saldo es 0 (ej. "farmacia - ANA").</p>
     ${S.people.map((p,i) => `<div class="row" style="margin-bottom:8px"><input data-pn="${i}" value="${esc(p.name)}" style="width:100px">
       <input data-pa="${i}" value="${esc(p.aliases.join(', '))}" style="flex:1;min-width:160px"><input data-pk="${i}" value="${esc(p.keyword)}" style="width:90px"></div>`).join('')}</div>
@@ -4691,6 +4778,7 @@ function renderConfig(main){
     backupBefore('borrar-grupo');
     S.expenses = S.expenses.filter(e => e.origin !== g.origin); delete S.imports[g.origin]; S.groups.splice(+b.dataset.gdel, 1); save(); render();
   });
+  $('#yoSel') && ($('#yoSel').onchange = ev => { const v = ev.target.value; try { v ? localStorage.setItem(YO_KEY, v) : localStorage.removeItem(YO_KEY); } catch(_){} toast(v ? `En este dispositivo sos ${personName(v)}` : 'Listo'); });
   ch('#homeName', el => S.home = { ...S.home, name: el.value.trim() });
   ch('#homeInc', el => S.home = { ...S.home, incomeName: el.value.trim() || 'Ingresos' });
   ch('#homeMode', el => S.home = { ...S.home, income: el.value });
