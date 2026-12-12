@@ -71,7 +71,7 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 .fx-row{display:grid;grid-template-columns:18px 1fr auto auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .fx-row:first-child{border-top:0} .fx-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} .fx-d{white-space:nowrap}
 .fixed-dlg{min-width:min(520px,86vw)}
-.kpi-btn{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.kpi-btn{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .kpi-btn .kpi-more{color:var(--accent);margin-top:4px}
 .kpi-btn.open{border-color:var(--accent)}
 .lm-chart{display:flex;flex-direction:column;gap:2px}
@@ -545,6 +545,8 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .qe h3{margin-bottom:4px}
 .qe [hidden]{display:none!important}
 .home-cust{margin-left:auto}
+.debt-pos{border-color:var(--pos)!important}
+.debt-neg{border-color:var(--neg)!important}
 .home-sels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .home-sels select{width:100%}
 .qe-rec{background:var(--bg);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
@@ -625,7 +627,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.12';
+const APP_VERSION = '2026.12.12c';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -1320,19 +1322,29 @@ function homeDialog(){
 }
 // grupo de la casa: el primero que no es viaje y tiene movimiento
 const houseGroup = () => S.groups.filter(g => !g.trip && !g.closed).sort((a, b) => lastActivity(b.origin).localeCompare(lastActivity(a.origin)))[0];
+// color de una deuda según quién mira: rojo si debe, verde si le deben (perfil elegido; con "Ambos", quien usa este dispositivo)
+const viewerId = () => (ui.person && ui.person !== 'ALL' && S.people.some(p => p.id === ui.person)) ? ui.person : myId();
+const debtCls = st => { const me = viewerId(); return st.from === me ? 'neg' : st.to === me ? 'pos' : ''; };
+// "+10,28 €" si te deben, "−10,28 €" si debés
+const signed = (v, cls) => (cls === 'pos' ? '+' : cls === 'neg' ? '−' : '') + eur(Math.abs(v));
 function debtCardHtml(g){
   if (!g) return `<div class="kpi"><div class="muted small">Saldo en la casa</div><div class="v">—</div><div class="small muted">Sin grupo de la casa</div></div>`;
   const st = settleSteps(groupBalances(g.origin));
-  return `<button class="kpi kpi-btn" data-kgo="gastos"><div class="muted small">Saldo en ${esc(g.origin)}</div>
-    ${st.length ? `<div class="v">${eur(st[0].amt)}</div><div class="small muted">${esc(personName(st[0].from))} → ${esc(personName(st[0].to))}</div>`
+  const c0 = st.length ? debtCls(st[0]) : '';
+  return `<button class="kpi kpi-btn ${c0 ? 'debt-' + c0 : ''}" data-kgo="gastos"><div class="muted small">Saldo en ${esc(g.origin)}</div>
+    ${st.length ? `<div class="v ${c0}">${signed(st[0].amt, c0)}</div><div class="small muted">${esc(personName(st[0].from))} → ${esc(personName(st[0].to))}</div>`
       : '<div class="v pos">✓ Al día</div><div class="small muted">Nadie le debe a nadie</div>'}</button>`;
 }
 function otherDebtsCardHtml(){
-  const h = houseGroup();
+  const h = houseGroup(), me = viewerId();
   const open = activeGroups().filter(g => g !== h).map(g => ({ g, st: settleSteps(groupBalances(g.origin)) })).filter(x => x.st.length);
-  const tot = open.reduce((a, x) => a + x.st.reduce((b, s) => b + s.amt, 0), 0);
-  return `<button class="kpi kpi-btn" data-kgo="gastos"><div class="muted small">Saldos en otros grupos</div>
-    ${open.length ? `<div class="v">${eur(tot)}</div><div class="small muted">${open.slice(0, 2).map(x => `${esc(x.g.origin)}: ${esc(personName(x.st[0].from))} → ${esc(personName(x.st[0].to))}`).join('<br>')}${open.length > 2 ? `<br>y ${open.length - 2} más` : ''}</div>`
+  // neto para quien mira: lo que le deben menos lo que debe
+  const net = r2(open.reduce((a, x) => a + x.st.reduce((b, s) => b + (s.to === me ? s.amt : s.from === me ? -s.amt : 0), 0), 0));
+  const line = x => { const s = x.st[0]; return `${esc(x.g.origin.replace(/^Viaje - /, ''))}: <span class="${debtCls(s)}">${signed(s.amt, debtCls(s))}</span> ${esc(personName(s.from))} → ${esc(personName(s.to))}`; };
+  const cn = net > 0 ? 'pos' : net < 0 ? 'neg' : '';
+  return `<button class="kpi kpi-btn ${open.length && cn ? 'debt-' + cn : ''}" data-kgo="gastos"><div class="muted small">Saldos en otros grupos</div>
+    ${open.length ? `<div class="v ${cn}">${signed(net, cn)}</div><div class="small muted">${me ? (net > 0 ? 'te deben en total' : net < 0 ? 'debés en total' : 'quedan a mano') : ''}</div>
+      <div class="small muted" style="margin-top:4px">${open.slice(0, 3).map(line).join('<br>')}${open.length > 3 ? `<br>y ${open.length - 3} más` : ''}</div>`
       : '<div class="v pos">✓ Al día</div><div class="small muted">Sin deudas pendientes</div>'}</button>`;
 }
 function renderResumen(main){
@@ -4132,9 +4144,9 @@ function balancesPanel(){
     <div class="bal-top"><span class="bal-title" title="Suma lo importado de Splitwise y lo cargado acá">Saldos entre ustedes</span>
       <button class="bal-link" id="newGroup">+ Grupo</button></div>
     <div class="bal-cards">
-      ${open.map(({ g, steps }) => `<div class="bal-card">
+      ${open.map(({ g, steps }) => `<div class="bal-card ${debtCls(steps[0]) ? 'debt-' + debtCls(steps[0]) : ''}">
         <div class="bal-g">${g.trip ? '✈️' : '🏠'} ${esc(g.origin)}</div>
-        ${steps.map(s => `<div class="bal-v">${eur(s.amt)}</div><div class="bal-who">${esc(personName(s.from))} <span>→</span> ${esc(personName(s.to))}</div>`).join('')}
+        ${steps.map(s => `<div class="bal-v ${debtCls(s)}">${signed(s.amt, debtCls(s))}</div><div class="bal-who">${esc(personName(s.from))} <span>→</span> ${esc(personName(s.to))}</div>`).join('')}
         <button class="bal-link" data-settle="${esc(g.origin)}">Liquidar</button></div>`).join('')}
       ${!open.length && rows.length ? '<div class="bal-card bal-zero"><div class="bal-v">✓</div><div class="bal-who">Están al día en todo</div></div>' : ''}
       ${!rows.length ? '<div class="bal-card bal-zero"><div class="bal-who">Creá un grupo (la casa, un viaje) para cargar gastos compartidos.</div></div>' : ''}
