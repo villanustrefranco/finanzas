@@ -544,6 +544,9 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .qe{width:400px;max-width:100%}
 .qe h3{margin-bottom:4px}
 .qe [hidden]{display:none!important}
+.home-cust{margin-left:auto}
+.home-sels{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.home-sels select{width:100%}
 .qe-rec{background:var(--bg);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .qe-recwarn{color:var(--warn);margin:-4px 0 8px}
 .rec-list{display:flex;flex-direction:column}
@@ -553,6 +556,21 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 .who-btns .btn{padding:14px;font-size:16px;font-weight:600}
 .qe .field > label{font-size:12px;color:var(--muted)}
 .qe-desc{width:100%;font-size:17px;padding:10px 12px;margin:4px 0 2px}
+.qe-sugs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.qe-sugs:empty{display:none}
+.qe-sug{font:inherit;font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer}
+.qe-sug:hover{border-color:var(--accent);color:var(--accent)}
+.qe-unit{display:flex;justify-content:flex-end;margin:2px 0 8px}
+.qe-unit .segc{padding:2px}
+.qe-unit .segc span{padding:3px 12px;font-size:12px}
+.qe-parts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.qe-part{display:flex;flex-direction:column;gap:3px}
+.qe-pn{font-size:12px;color:var(--muted)}
+.qe-pin{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px}
+.qe-pin input{border:0;background:none;width:100%;min-width:0;font-size:16px;padding:8px 0;outline:none;-moz-appearance:textfield}
+.qe-pin input::-webkit-outer-spin-button,.qe-pin input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.qe-pin:focus-within{border-color:var(--accent)}
+.qe-u{font-style:normal;color:var(--muted)}
 .qe-auto{font-size:11px;color:var(--accent);margin-left:4px}
 .qe-amt{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:6px 0 14px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .qe-amt input{width:170px;min-width:0;border:0;background:none;text-align:right;font-size:34px;font-weight:700;padding:2px 0;outline:none;-moz-appearance:textfield}
@@ -607,7 +625,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.11l';
+const APP_VERSION = '2026.12.12';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -1272,6 +1290,51 @@ function lastMonthChartHtml(mat, cats, closed, lastClosed){
     <div class="lm-foot small muted"><span>← menos que lo normal</span><span>más que lo normal →</span></div></div>`;
 }
 const MESES_LARGO = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+/* ---------- Inicio personalizable: qué se ve arriba (se guarda en este dispositivo) ----------
+   Fijos: gráfico de barras, gráfico de saldos y tabla. Se elige si va "¿Cómo viene el mes?" y qué 4 cuadros. */
+const HOME_KEY = 'finanzas4b205.inicio';
+const HOME_CARDS = { casa: 'Saldo en la casa', grupos: 'Saldos en otros grupos', mes: 'Este mes', pasado: 'Mes pasado', promedio: 'Promedio mensual',
+  acumulado: 'Saldo acumulado', fijos: 'Fijos del mes', semana: 'Últimos 7 días', topcat: 'Lo que más se gastó este mes', prox: 'Próximo gasto programado' };
+function homePrefs(){
+  let v = null; try { v = JSON.parse(localStorage.getItem(HOME_KEY) || 'null'); } catch(_){}
+  const cards = (v?.cards || ['casa', 'mes', 'pasado', 'acumulado']).filter(c => HOME_CARDS[c]).slice(0, 4);
+  return { pulse: v?.pulse !== false, cards };
+}
+function homeDialog(){
+  const h = homePrefs(), dlg = $('#dlg');
+  const sel = i => `<select name="c${i}">${Object.entries(HOME_CARDS).map(([k, l]) => `<option value="${k}" ${h.cards[i] === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  dlg.innerHTML = `<form method="dialog" class="qe"><h3>Personalizar el inicio</h3>
+    <label class="check" style="margin-bottom:12px"><input type="checkbox" name="pulse" ${h.pulse ? 'checked' : ''}> Mostrar "¿Cómo viene el mes?"</label>
+    <div class="small muted" style="margin-bottom:6px">Los 4 cuadros de arriba:</div>
+    <div class="home-sels">${[0, 1, 2, 3].map(sel).join('')}</div>
+    <p class="small muted">Los gráficos y la tabla de abajo quedan siempre. Esto se guarda solo en este dispositivo.</p>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn sec" value="cancel" formnovalidate>Cancelar</button><button class="btn" value="ok">Guardar</button></div></form>`;
+  dlg.showModal();
+  whenClosed(dlg, act => {
+    if (act !== 'ok') return;
+    const fd = new FormData(dlg.querySelector('form'));
+    const cards = [0, 1, 2, 3].map(i => fd.get('c' + i));
+    try { localStorage.setItem(HOME_KEY, JSON.stringify({ pulse: !!fd.get('pulse'), cards })); } catch(_){}
+    render();
+  });
+}
+// grupo de la casa: el primero que no es viaje y tiene movimiento
+const houseGroup = () => S.groups.filter(g => !g.trip && !g.closed).sort((a, b) => lastActivity(b.origin).localeCompare(lastActivity(a.origin)))[0];
+function debtCardHtml(g){
+  if (!g) return `<div class="kpi"><div class="muted small">Saldo en la casa</div><div class="v">—</div><div class="small muted">Sin grupo de la casa</div></div>`;
+  const st = settleSteps(groupBalances(g.origin));
+  return `<button class="kpi kpi-btn" data-kgo="gastos"><div class="muted small">Saldo en ${esc(g.origin)}</div>
+    ${st.length ? `<div class="v">${eur(st[0].amt)}</div><div class="small muted">${esc(personName(st[0].from))} → ${esc(personName(st[0].to))}</div>`
+      : '<div class="v pos">✓ Al día</div><div class="small muted">Nadie le debe a nadie</div>'}</button>`;
+}
+function otherDebtsCardHtml(){
+  const h = houseGroup();
+  const open = activeGroups().filter(g => g !== h).map(g => ({ g, st: settleSteps(groupBalances(g.origin)) })).filter(x => x.st.length);
+  const tot = open.reduce((a, x) => a + x.st.reduce((b, s) => b + s.amt, 0), 0);
+  return `<button class="kpi kpi-btn" data-kgo="gastos"><div class="muted small">Saldos en otros grupos</div>
+    ${open.length ? `<div class="v">${eur(tot)}</div><div class="small muted">${open.slice(0, 2).map(x => `${esc(x.g.origin)}: ${esc(personName(x.st[0].from))} → ${esc(personName(x.st[0].to))}`).join('<br>')}${open.length > 2 ? `<br>y ${open.length - 2} más` : ''}</div>`
+      : '<div class="v pos">✓ Al día</div><div class="small muted">Sin deudas pendientes</div>'}</button>`;
+}
 function renderResumen(main){
   const mat = monthlyMatrix(ui.person, { tripFood: true });
   const dataMonths = Object.keys(mat).sort();
@@ -1302,11 +1365,39 @@ function renderResumen(main){
   const overMonths = saldo.filter(r => !r.current && !r.skip && r.saldo < 0).length;
   const shortM = m => MESES[+m.slice(5)-1] + ' ' + m.slice(2,4);
 
-  const monthCard = monthPulseHtml(cats, cur, totalOf(cur));
+  const HP = homePrefs();
+  const monthCard = HP.pulse ? monthPulseHtml(cats, cur, totalOf(cur)) : '';
+  const share = e => ui.person === 'ALL' ? S.people.reduce((a, p) => a + (e.sharesEUR[p.id] || 0), 0) : (e.sharesEUR[ui.person] || 0);
+  const card = id => {
+    if (id === 'casa') return debtCardHtml(houseGroup());
+    if (id === 'grupos') return otherDebtsCardHtml();
+    if (id === 'mes') return `<div class="kpi"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div></div>`;
+    if (id === 'pasado') return `<button class="kpi kpi-btn ${ui.lastOpen ? 'open' : ''}" id="kpiLast" aria-expanded="${!!ui.lastOpen}"><div class="muted small">Mes pasado${lastClosed?` (${monthLabel(lastClosed)})`:''}</div><div class="v">${eur(lastClosed?totalOf(lastClosed):0)}</div>
+      ${lastClosed?`<div class="small ${saldo.find(r=>r.m===lastClosed).saldo>=0?'pos':'neg'}">saldo ${eur(saldo.find(r=>r.m===lastClosed).saldo)}</div>`:''}<div class="small kpi-more">${ui.lastOpen ? 'Ocultar categorías ▴' : 'Ver por categoría ▾'}</div></button>`;
+    if (id === 'promedio') return `<div class="kpi"><div class="muted small">Promedio mensual (meses cerrados)</div><div class="v">${eur(avg)}</div></div>`;
+    if (id === 'acumulado') return `<div class="kpi"><div class="muted small">Saldo acumulado (meses cerrados)</div><div class="v ${accClosed>=0?'pos':'neg'}">${eur(accClosed)}</div>
+      <div class="small muted">${overMonths ? `${overMonths} mes${overMonths>1?'es':''} con gasto mayor al ingreso` : 'ningún mes pasado del ingreso'}</div></div>`;
+    if (id === 'fijos'){ let F = null; try { F = fixedModel(ui.person, cur); } catch(_){}
+      if (!F || !F.items.length) return `<div class="kpi"><div class="muted small">Fijos del mes</div><div class="v">—</div><div class="small muted">No se detectaron fijos</div></div>`;
+      const pend = F.items.filter(f => !f.isPaid);
+      return `<button class="kpi kpi-btn" data-kfix="1"><div class="muted small">Fijos de ${MESES_LARGO[+cur.slice(5) - 1]}</div><div class="v">${pend.length ? eur(F.pending) : '✓'}</div>
+        <div class="small ${pend.length ? 'muted' : 'pos'}">${pend.length ? `falta${pend.length === 1 ? '' : 'n'} pagar ${pend.length}` : `todo pagado · ${eur(F.paid)}`}</div></button>`; }
+    if (id === 'semana'){ const from = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), to = todayISO();
+      const v = allEnriched().filter(e => !e.excluded && e.date >= from && e.date <= to).reduce((a, e) => a + share(e), 0);
+      return `<div class="kpi"><div class="muted small">Últimos 7 días</div><div class="v">${eur(v)}</div><div class="small muted">promedio ${eur(v / 7)} por día</div></div>`; }
+    if (id === 'topcat'){ const c = cats.map(c => [c, mat[cur]?.[c] || 0]).sort((a, b) => b[1] - a[1])[0];
+      return c && c[1] ? `<button class="kpi kpi-btn" data-kcat="${esc(c[0])}"><div class="muted small">Lo que más se gastó este mes</div><div class="v">${eur(c[1])}</div><div class="small muted">${esc(c[0])}</div></button>`
+        : `<div class="kpi"><div class="muted small">Lo que más se gastó este mes</div><div class="v">—</div></div>`; }
+    if (id === 'prox'){ const r = Object.values(S.recur || {}).filter(r => !r.stopped).map(r => ({ r, d: nextDate(r.last, r.freq, r.day) })).sort((a, b) => a.d.localeCompare(b.d))[0];
+      return r ? `<div class="kpi"><div class="muted small">Próximo gasto programado</div><div class="v">${eur(r.r.cost / rate(r.r.cur))}</div><div class="small muted">${esc(r.r.desc)} · ${fmtDay(r.d)}</div></div>`
+        : `<div class="kpi"><div class="muted small">Próximo gasto programado</div><div class="v">—</div><div class="small muted">Nada programado</div></div>`; }
+    return '';
+  };
   main.innerHTML = `
   <div class="row" style="margin-bottom:14px">
     <label>Persona ${personSelect('selPerson', ui.person)}</label>
     <label>Año <select id="selYear"><option value="all">Todos</option>${years.map(y=>`<option ${ui.year===y?'selected':''}>${y}</option>`).join('')}</select></label>
+    <button class="bal-link home-cust" id="homeCust">⚙︎ Personalizar</button>
   </div>
   <details class="mon-pick" id="monPick" ${ui.monPickOpen ? 'open' : ''}>
     <summary>Meses que cuentan: ${skipped.length ? `<b>${counted.length} de ${months.length}</b> <span class="muted">· fuera: ${skipped.map(shortM).join(', ')}</span>` : '<b>todos</b>'}</summary>
@@ -1314,17 +1405,12 @@ function renderResumen(main){
     <div class="legend cat-toggle">${months.map(m => `<button data-month="${m}" class="${hiddenMonths.has(m) ? 'off' : ''}" aria-pressed="${!hiddenMonths.has(m)}">${shortM(m)}${m === cur ? ' <span class="muted">(en curso)</span>' : ''}</button>`).join('')}</div>
     ${skipped.length ? '<div class="cat-acts small"><button class="lk" id="monAll">Contar todos los meses</button></div>' : ''}
   </details>
-  <div class="top-row${monthCard ? ' has-pulse' : ''}${ui.lastOpen && lastClosed ? ' last-open' : ''}">${monthCard}
+  <div class="top-row${monthCard ? ' has-pulse' : ''}${ui.lastOpen && lastClosed && HP.cards.includes('pasado') ? ' last-open' : ''}">${monthCard}
   <div class="kpis">
     ${hiddenHere.length || skipped.length ? `<div class="kpi-note small">${[hiddenHere.length ? `Sin contar ${hiddenHere.map(esc).join(", ")}` : "", skipped.length ? `${skipped.length} mes${skipped.length > 1 ? "es" : ""} fuera de la cuenta (${skipped.map(shortM).join(", ")})` : ""].filter(Boolean).join(" · ")}</div>` : ""}
-    <div class="kpi"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div></div>
-    <button class="kpi kpi-btn ${ui.lastOpen ? 'open' : ''}" id="kpiLast" aria-expanded="${!!ui.lastOpen}"><div class="muted small">Mes pasado${lastClosed?` (${monthLabel(lastClosed)})`:''}</div><div class="v">${eur(lastClosed?totalOf(lastClosed):0)}</div>
-      ${lastClosed?`<div class="small ${saldo.find(r=>r.m===lastClosed).saldo>=0?'pos':'neg'}">saldo ${eur(saldo.find(r=>r.m===lastClosed).saldo)}</div>`:''}<div class="small kpi-more">${ui.lastOpen ? 'Ocultar categorías ▴' : 'Ver por categoría ▾'}</div></button>
-    <div class="kpi"><div class="muted small">Promedio mensual (meses cerrados)</div><div class="v">${eur(avg)}</div></div>
-    <div class="kpi"><div class="muted small">Saldo acumulado (meses cerrados)</div><div class="v ${accClosed>=0?'pos':'neg'}">${eur(accClosed)}</div>
-      <div class="small muted">${overMonths ? `${overMonths} mes${overMonths>1?'es':''} con gasto mayor al ingreso` : 'ningún mes pasado del ingreso'}</div></div>
+    ${HP.cards.map(card).join('')}
   </div>
-  ${ui.lastOpen ? lastMonthChartHtml(mat, cats, closed, lastClosed) : ''}
+  ${ui.lastOpen && HP.cards.includes('pasado') ? lastMonthChartHtml(mat, cats, closed, lastClosed) : ''}
   </div>
   <div class="panel"><h2>Gasto por mes vs. ingreso</h2>
     <div class="legend cat-toggle" id="spendLegend">
@@ -1359,6 +1445,10 @@ function renderResumen(main){
     </tbody></table></div></div>`;
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
   $('#kpiLast') && ($('#kpiLast').onclick = () => { ui.lastOpen = !ui.lastOpen; render(); });
+  $('#homeCust').onclick = homeDialog;
+  main.querySelectorAll('[data-kgo]').forEach(b => b.onclick = () => go(b.dataset.kgo));
+  main.querySelectorAll('[data-kfix]').forEach(b => b.onclick = () => openFixedDialog());
+  main.querySelectorAll('[data-kcat]').forEach(b => b.onclick = () => openGastos({ month: cur, simp: b.dataset.kcat }));
   $('#fixedOpen') && ($('#fixedOpen').onclick = () => openFixedDialog());
   $('#lmClose') && ($('#lmClose').onclick = () => { ui.lastOpen = false; render(); });
   main.querySelectorAll('[data-lmcat]').forEach(b => b.onclick = () => openGastos({ month: lastClosed, simp: b.dataset.lmcat }));
@@ -4136,7 +4226,8 @@ function getDescModel(){
     }
   }
   const top = Object.entries(freq).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 150).map(([k]) => exact[k].desc || k);
-  descModel = { words, exact, top }; descModelKey = key;
+  const all = Object.entries(freq).sort((a, b) => b[1] - a[1]).map(([k]) => exact[k].desc || k);
+  descModel = { words, exact, top, all }; descModelKey = key;
   return descModel;
 }
 // lo que se puede completar a partir de la descripción
@@ -4234,8 +4325,15 @@ function editAppExpense(id){
   if (!e) return;
   if (e.kind === 'pago') return editPayment(e);
   const en = isNew ? null : enrich(e);
-  const groups = activeGroups();
-  if (e.origin !== PERSONAL && groupOf(e.origin) && !groups.includes(groupOf(e.origin))) groups.unshift(groupOf(e.origin));
+  // en la lista: la casa y los viajes en curso; los viajes viejos aparecen con "Más grupos…"
+  const recent = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const quick = g => !g.closed && (!g.trip ? lastActivity(g.origin) >= recent(180) || g.app
+    : lastActivity(g.origin) >= recent(30) || (g.app && (!lastActivity(g.origin) || lastActivity(g.origin) >= recent(60))));
+  const byRecent = (a, b) => (a.trip ? 1 : 0) - (b.trip ? 1 : 0) || lastActivity(b.origin).localeCompare(lastActivity(a.origin));
+  let groups = S.groups.filter(quick).sort(byRecent);
+  if (e.origin !== PERSONAL && groupOf(e.origin) && !groups.includes(groupOf(e.origin))) groups.push(groupOf(e.origin));
+  const moreGroups = S.groups.filter(g => !g.closed && !groups.includes(g)).sort(byRecent);
+  const grpOpt = g => `<option value="${esc(g.origin)}" ${e.origin === g.origin ? 'selected' : ''}>${g.trip ? '✈️' : '🏠'} ${esc(g.origin)}</option>`;
   const owner0 = e.origin === PERSONAL ? (Object.keys(e.shares || {}).find(k => e.shares[k] > 0) || e.paidBy || me) : me;
   const two = S.people.length === 2;
   const otherOf = pid => S.people.find(p => p.id !== pid)?.id;
@@ -4245,21 +4343,23 @@ function editAppExpense(id){
   if (split0 === 'all') split0 = two && allWho === otherOf(payer0) ? 'other' : two ? 'exact' : 'all:' + allWho;
   // selector de ancho completo, todas las opciones del mismo tamaño
   const pills = (name, opts, val) => `<div class="segc">${opts.map(([v, l, id]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${v === val ? 'checked' : ''}><span${id ? ` id="${id}"` : ''}>${esc(l)}</span></label>`).join('')}</div>`;
-  const splitOpts = two ? [['half', 'A medias'], ['other', 'Todo de ' + personName(otherOf(payer0)), 'qeOther'], ['exact', 'A mano']]
-                        : [['half', 'A medias'], ...S.people.map(p => ['all:' + p.id, 'Todo de ' + p.name]), ['exact', 'A mano']];
+  const splitOpts = two ? [['half', 'A medias'], ['other', 'Todo de ' + personName(otherOf(payer0)), 'qeOther'], ['exact', 'Otro reparto']]
+                        : [['half', 'A medias'], ...S.people.map(p => ['all:' + p.id, 'Todo de ' + p.name]), ['exact', 'Otro reparto']];
+  const pct0 = e.pct && S.people.every(p => e.pct[p.id] != null);
   const cats = S.simpCats.filter(c => !S.excludedCats.includes(c));
   const simp0 = en ? en.simp : '';
   const rec = e.recur && S.recur?.[e.recur] && !S.recur[e.recur].stopped ? S.recur[e.recur] : null;
   const dlg = $('#dlg');
   dlg.innerHTML = `<form method="dialog" class="qe" autocomplete="off">
     <h3>${isNew ? 'Nuevo gasto' : 'Editar gasto'}</h3>
-    <input class="qe-desc" name="desc" value="${esc(e.desc)}" placeholder="¿Qué fue? Ej. súper, alquiler…" list="qeDescs" enterkeyhint="next" required>
-    <datalist id="qeDescs">${getDescModel().top.map(d => `<option value="${esc(d)}">`).join('')}</datalist>
+    <input class="qe-desc" name="desc" value="${esc(e.desc)}" placeholder="¿Qué fue? Ej. súper, alquiler…" enterkeyhint="next" autocomplete="off" required>
+    <div class="qe-sugs"></div>
     <div class="qe-amt"><input type="number" step="0.01" min="0" name="cost" value="${e.cost || ''}" placeholder="0,00" inputmode="decimal" required>
       <select name="cur">${Object.keys(S.rates).map(c => `<option ${e.cur === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
     <div class="field"><label>Grupo</label><select name="grp">
       <option value="${PERSONAL}" ${e.origin === PERSONAL ? 'selected' : ''}>👤 Personal (no se comparte)</option>
-      ${groups.map(g => `<option value="${esc(g.origin)}" ${e.origin === g.origin ? 'selected' : ''}>${g.trip ? '✈️' : '🏠'} ${esc(g.origin)}</option>`).join('')}
+      ${groups.map(grpOpt).join('')}
+      ${moreGroups.length ? `<option value="__more">Más grupos…</option>` : ''}
       <option value="__new">＋ Nuevo grupo…</option></select></div>
     <div class="qe-new" hidden>
       <div class="field"><label>Nombre del grupo nuevo</label><input name="gname" placeholder="Ej. Viaje Róterdam"></div>
@@ -4268,7 +4368,11 @@ function editAppExpense(id){
     <div class="qe-shared">
       <div class="field"><label>Pagó</label>${pills('paidBy', S.people.map(p => [p.id, p.name]), payer0)}</div>
       <div class="field"><label>Se divide</label>${pills('split', splitOpts, split0)}</div>
-      <div class="qe-exact row" hidden>${S.people.map(p => `<div class="field"><label>Parte de ${esc(p.name)}</label><input type="number" step="0.01" name="sh_${p.id}" value="${e.shares?.[p.id] ?? ''}" inputmode="decimal"></div>`).join('')}</div>
+      <div class="qe-exact" hidden>
+        <div class="qe-unit">${pills('unit', [['eur', 'En €'], ['pct', 'En %']], pct0 ? 'pct' : 'eur')}</div>
+        <div class="qe-parts">${S.people.map(p => `<label class="qe-part"><span class="qe-pn">${esc(p.name)}</span>
+          <span class="qe-pin"><input type="number" step="0.01" min="0" name="sh_${p.id}" value="${pct0 ? e.pct[p.id] : (e.split === 'exact' ? (e.shares?.[p.id] ?? '') : '')}" inputmode="decimal"><i class="qe-u">${pct0 ? '%' : '€'}</i></span>
+          <span class="qe-eq small muted" data-eq="${p.id}"></span></label>`).join('')}</div></div>
       <div class="qe-sum"></div>
     </div>
     <div class="row">
@@ -4298,10 +4402,21 @@ function editAppExpense(id){
       shares[paidBy] = r2(cost - each * (S.people.length - 1));    // el centavo de más va al que pagó
     } else if (split === 'other'){ shares = { [otherOf(paidBy)]: cost }; split = 'all'; }
     else if (split.startsWith('all:')){ shares = { [split.slice(4)]: cost }; split = 'all'; }
-    else { split = 'exact'; shares = Object.fromEntries(S.people.map(p => [p.id, r2(parseFloat(f['sh_' + p.id].value) || 0)])); }
+    else {
+      split = 'exact';
+      if (val('unit') === 'pct'){
+        const pc = Object.fromEntries(S.people.map(p => [p.id, parseFloat(f['sh_' + p.id].value) || 0]));
+        const sumP = S.people.reduce((a, p) => a + pc[p.id], 0);
+        shares = Object.fromEntries(S.people.map(p => [p.id, r2(cost * pc[p.id] / 100)]));
+        // los centavos que sobran por redondeo van al primero con parte (si los % suman 100)
+        if (Math.abs(sumP - 100) < 0.01){ const d = r2(cost - S.people.reduce((a, p) => a + shares[p.id], 0)); const k = S.people.find(p => shares[p.id] > 0)?.id; if (k && d) shares[k] = r2(shares[k] + d); }
+        return { cost, paidBy, split, shares, pct: pc, sumP };
+      }
+      shares = Object.fromEntries(S.people.map(p => [p.id, r2(parseFloat(f['sh_' + p.id].value) || 0)]));
+    }
     return { cost, paidBy, split, shares };
   };
-  let lastSplit = val('split');
+  let lastSplit = val('split'), lastUnit = val('unit');
   const upd = ev => {
     const grp = f.grp.value, shared = grp !== PERSONAL;
     f.querySelector('.qe-new').hidden = grp !== '__new';
@@ -4313,22 +4428,31 @@ function editAppExpense(id){
     if (two && $('#qeOther')) $('#qeOther').textContent = 'Todo de ' + personName(otherOf(val('paidBy') || me));
     const cost = r2(parseFloat(f.cost.value) || 0);
     // a mano: al pasar a esta opción arranca a medias; con dos personas, lo que escribís en una se completa en la otra
-    if (exact && lastSplit !== 'exact' && S.people.every(p => !f['sh_' + p.id].value) && cost){
-      const each = Math.floor(cost / S.people.length * 100) / 100;
-      S.people.forEach((p, i) => f['sh_' + p.id].value = i ? each : r2(cost - each * (S.people.length - 1)));
+    const pct = val('unit') === 'pct';
+    // cambiar entre € y %: se convierten los valores
+    if (exact && lastUnit && val('unit') !== lastUnit && cost){
+      S.people.forEach(p => { const v = parseFloat(f['sh_' + p.id].value); if (!isNaN(v)) f['sh_' + p.id].value = pct ? r2(v / cost * 100) : r2(v * cost / 100); });
     }
-    if (exact && two && ev?.target?.name?.startsWith('sh_') && cost){
-      const o = S.people.find(p => 'sh_' + p.id !== ev.target.name);
-      f['sh_' + o.id].value = r2(Math.max(0, cost - (parseFloat(ev.target.value) || 0)));
+    f.querySelectorAll('.qe-u').forEach(u => u.textContent = pct ? '%' : (f.cur.value === 'EUR' ? '€' : f.cur.value));
+    // al abrir "Otro reparto" arranca a medias; con dos personas, lo que escribís en una se completa en la otra
+    if (exact && S.people.every(p => !f['sh_' + p.id].value) && (pct || cost)){
+      if (pct) S.people.forEach((p, i) => f['sh_' + p.id].value = i ? r2(100 - r2(100 / S.people.length) * (S.people.length - 1)) : r2(100 / S.people.length));
+      else { const each = Math.floor(cost / S.people.length * 100) / 100; S.people.forEach((p, i) => f['sh_' + p.id].value = i ? each : r2(cost - each * (S.people.length - 1))); }
     }
-    lastSplit = val('split');
+    if (exact && two && ev?.target?.name?.startsWith('sh_')){
+      const o = S.people.find(p => 'sh_' + p.id !== ev.target.name), tot = pct ? 100 : cost;
+      if (tot) f['sh_' + o.id].value = r2(Math.max(0, tot - (parseFloat(ev.target.value) || 0)));
+    }
+    f.querySelectorAll('[data-eq]').forEach(x => { const v = parseFloat(f['sh_' + x.dataset.eq].value) || 0; x.textContent = pct && cost ? '= ' + fmt(r2(cost * v / 100)) : ''; });
+    lastSplit = val('split'); lastUnit = val('unit');
     const rw = f.querySelector('.qe-recwarn'); if (rw){ const g = groupOf(grp); rw.hidden = !(val('freq') && g && !g.app && S.imports[g.origin]); }
     const box = f.querySelector('.qe-sum');
     let okSum = true, txt = '', cls = 'qe-sum';
     if (shared && cost){
       const c = calc();
       const tot = r2(S.people.reduce((a, p) => a + (c.shares[p.id] || 0), 0)), left = r2(cost - tot);
-      if (Math.abs(left) >= 0.01){ okSum = false; txt = left > 0 ? `Falta repartir ${fmt(left)}` : `Te pasaste por ${fmt(-left)}`; cls += ' bad'; }
+      if (c.pct && Math.abs(c.sumP - 100) >= 0.01){ okSum = false; txt = c.sumP < 100 ? `Falta repartir ${r2(100 - c.sumP)}%` : `Te pasaste por ${r2(c.sumP - 100)}%`; cls += ' bad'; }
+      else if (Math.abs(left) >= 0.01){ okSum = false; txt = left > 0 ? `Falta repartir ${fmt(left)}` : `Te pasaste por ${fmt(-left)}`; cls += ' bad'; }
       else {
         const debts = S.people.filter(p => p.id !== c.paidBy && (c.shares[p.id] || 0) > 0);
         txt = debts.length ? debts.map(p => `<b>${esc(p.name)}</b> le debe <b>${fmt(c.shares[p.id])}</b> a <b>${esc(personName(c.paidBy))}</b>`).join('<br>') : 'Nadie le debe nada a nadie';
@@ -4343,7 +4467,28 @@ function editAppExpense(id){
   // mientras escribís qué fue: categoría sola y, si ya lo cargaron antes, si fue personal o de un grupo
   let simpTouched = !!simp0, grpTouched = !isNew;
   f.simp.addEventListener('change', () => { simpTouched = true; f.querySelector('.qe-auto').hidden = true; });
-  f.grp.addEventListener('change', () => { grpTouched = true; });
+  // "Más grupos…": suma a la lista los viajes viejos y vuelve a lo que estaba elegido
+  let prevGrp = f.grp.value;
+  f.grp.addEventListener('change', () => {
+    if (f.grp.value === '__more'){
+      const more = f.grp.querySelector('option[value="__more"]');
+      more.insertAdjacentHTML('beforebegin', moreGroups.map(g => `<option value="${esc(g.origin)}">${g.trip ? '✈️' : '🏠'} ${esc(g.origin)}</option>`).join(''));
+      more.remove(); f.grp.value = prevGrp;
+      setTimeout(() => { try { f.grp.showPicker?.(); } catch(_){} }, 50);
+      return;
+    }
+    prevGrp = f.grp.value; grpTouched = true;
+  }, true);
+  // sugerencias de descripciones ya usadas, como botoncitos debajo
+  const sugBox = f.querySelector('.qe-sugs');
+  const showSugs = () => {
+    const q = normTxt(f.desc.value).trim();
+    if (!q){ sugBox.innerHTML = ''; return; }
+    const list = getDescModel().all.filter(d => { const n = normTxt(d); return n !== q && (n.startsWith(q) || n.includes(' ' + q)); }).slice(0, 4);
+    sugBox.innerHTML = list.map(d => `<button type="button" class="qe-sug">${esc(d)}</button>`).join('');
+    sugBox.querySelectorAll('button').forEach(b => b.onclick = () => { f.desc.value = b.textContent; sugBox.innerHTML = ''; sugg(); f.cost.focus(); });
+  };
+  f.desc.addEventListener('input', showSugs);
   const sugg = () => {
     const gs = guessFromDesc(f.desc.value);
     if (!grpTouched && gs?.sure && gs.origin && (gs.origin === PERSONAL || [...f.grp.options].some(o => o.value === gs.origin)) && f.grp.value !== gs.origin){
@@ -4359,7 +4504,7 @@ function editAppExpense(id){
   let st; f.desc.addEventListener('input', () => { clearTimeout(st); st = setTimeout(sugg, 150); });
   f.desc.addEventListener('change', sugg); f.grp.addEventListener('change', sugg);
   // Enter en "qué fue" pasa al monto
-  f.desc.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); f.cost.focus(); } });
+  f.desc.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); sugBox.innerHTML = ''; f.cost.focus(); } });
   upd();
   setTimeout(() => { if (isNew) f.desc.focus(); }, 30);
   whenClosed(dlg, act => {
@@ -4372,9 +4517,11 @@ function editAppExpense(id){
     if (grp === '__new'){ const g = createAppGroup(fd.get('gname'), !!fd.get('gtrip')); if (!g) return; grp = g.origin; }
     let paidBy, shares, split;
     if (grp === PERSONAL){ paidBy = fd.get('owner') || me; split = 'all'; shares = { [paidBy]: cost }; }
-    else ({ paidBy, split, shares } = calc());
+    let pctSave = null;
+    if (grp !== PERSONAL){ const c = calc(); ({ paidBy, split, shares } = c); pctSave = c.pct || null; }
     Object.assign(e, { origin: grp, date: fd.get('date'), desc: String(fd.get('desc')).trim(), cost, cur: fd.get('cur'), cat: '', paidBy, split, shares,
       raw: grp === PERSONAL ? {} : rawFromApp(paidBy, cost, shares), manual: true });
+    if (pctSave) e.pct = pctSave; else delete e.pct;
     if (isNew) S.expenses.push(e);
     const simp = fd.get('simp') || guessSimp(e.desc, grp) || (groupOf(grp)?.trip ? 'Viajes' : 'Otros');
     setOverride(e.id, { simp });
