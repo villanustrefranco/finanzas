@@ -71,6 +71,8 @@ nav button.active{background:var(--accent-soft);color:var(--accent);font-weight:
 .fx-row{display:grid;grid-template-columns:18px 1fr auto auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .fx-row:first-child{border-top:0} .fx-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} .fx-d{white-space:nowrap}
 .fixed-dlg{min-width:min(520px,86vw)}
+.use-dlg label{display:grid;gap:4px;margin-top:10px;font-size:13px}
+.use-dlg input,.use-dlg select{font-size:16px}
 .kpi-btn{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .kpi-btn .kpi-more{color:var(--accent);margin-top:4px}
 .kpi-btn.open{border-color:var(--accent)}
@@ -135,6 +137,37 @@ main{max-width:1400px;margin:0 auto;padding:20px}
 .pres-grid{display:grid;gap:16px;align-items:start}
 @media (min-width:900px){ .pres-grid{grid-template-columns:1fr 1fr} .pres-wide{grid-column:1 / -1} }
 .pres-grid .panel,#presBody > .panel{margin:0 0 0}
+.pres-grid > *{min-width:0}
+/* Presupuesto en celular: números en filas en vez de cuadros grandes, menos texto, lugar para el botón + */
+@media (max-width:640px){
+  .pres-top{gap:8px 10px;margin-bottom:10px}
+  .pres-top > .muted{display:none}
+  .pres-grid{gap:12px}
+  .pres-card{padding:14px}
+  .pres-h{font-size:15px;margin-bottom:10px}
+  .pl-flow{height:12px;border-radius:6px;margin:2px 0 10px}
+  .pl-flow i span{display:none}
+  #presBody .pl-steps,#presBody .cm-steps{grid-template-columns:1fr;gap:0}
+  #presBody .pl-st{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 10px;background:none;border-radius:0;padding:7px 2px;border-top:1px solid var(--line)}
+  #presBody .pl-st:first-child{border-top:0}
+  #presBody .pl-st .l{font-size:14px;color:var(--text)}
+  #presBody .pl-st .v{font-size:16px;font-weight:700}
+  #presBody .cm-steps .pl-st .p{grid-column:1 / -1;margin-top:0}
+  #presBody .pl-st.big{border-radius:10px;padding:9px 10px;margin-top:6px;border-top:0;background:color-mix(in srgb,var(--pos) 12%,var(--panel))}
+  #presBody .pl-st.big.neg{background:color-mix(in srgb,var(--neg) 12%,var(--panel))}
+  #presBody .pl-st.big .v{font-size:20px;font-weight:800}
+  .pl-rule{font-size:12px;margin-top:8px}
+  .pl-leftover{flex-direction:column;align-items:stretch}
+  .pl-leftover .row{flex-wrap:wrap}
+  #presBody .pres-fx-row{grid-template-columns:20px 1fr auto;gap:2px 10px;padding:7px 0}
+  #presBody .pres-fx-row > .small{grid-column:2;grid-row:2;font-size:12px}
+  #presBody .pres-fx-row > .pres-fx-v{grid-column:3;grid-row:1 / span 2}
+  .pres-card .src{display:none}
+  .env{padding:9px 0}
+  .env > span:first-child .small{display:block}
+  .pres-row{padding:6px 2px}
+  #presBody{padding-bottom:72px}
+}
 #presBody > .panel{margin-bottom:16px}
 .pres-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:16px;margin:0 0 12px}
 .pres-h .status{font-size:12px;padding:2px 9px}
@@ -646,7 +679,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.12d';
+const APP_VERSION = '2026.12.13';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -1226,7 +1259,9 @@ function monthPulseHtml(cats, cur, curTotal){
   // un fijo que todavía no se pagó este mes se cuenta seguro en el cierre
   if (F) for (const r of rows){ const pend = F.items.filter(f => f.cat === r.c).reduce((a, f) => a + f.pending, 0); if (pend) r.proj = Math.max(r.proj, r.spent + pend); }
   // lo gastado es el mismo número del cuadro "Este mes" (incluye la comida de viajes); lo que el presupuesto no ve se suma igual a la proyección
-  const spentB = rows.reduce((a, r) => a + r.spent, 0), spent = curTotal ?? spentB;
+  // lo pagado con plata de apartados ya estaba separado: no cuenta contra el mes
+  const usedC = (() => { try { return usedBy(P, cur).total; } catch(e){ return 0; } })();
+  const spentB = rows.reduce((a, r) => a + r.spent, 0), spent = Math.max(0, (curTotal ?? spentB) - usedC);
   const proj = Math.max(spent, rows.reduce((a, r) => a + r.proj, 0) + (spent - spentB));
   const normal = rows.reduce((a, r) => a + r.st.mean * (r.frac ?? M.today / M.D), 0), avg = rows.reduce((a, r) => a + r.st.mean, 0);
   const inc = incomeFor(P, cur), end = inc - proj;
@@ -1246,7 +1281,7 @@ function monthPulseHtml(cats, cur, curTotal){
     </div>
     <div class="pulse-legend small"><span><i class="lg-spent"></i>Gastado <b>${eur(spent)}</b></span><span><i class="lg-proj"></i>Al cierre ≈ <b>${eur(Math.round(proj / 10) * 10)}</b></span><span><i class="lg-normal"></i>Lo normal hoy</span>${inc > 0 ? `<span><i class="lg-inc"></i>Ingreso ${eur(inc)}</span>` : ''}</div>
     <p class="pulse-line">${inc > 0 ? `A este ritmo cerrás ${mName} con <b class="${end >= 0 ? 'pos' : 'neg'}">${end >= 0 ? '+' : '−'}${eur(Math.abs(Math.round(end / 10) * 10))}</b> de saldo.` : `A este ritmo cerrás ${mName} en <b>${eur(Math.round(proj / 10) * 10)}</b>; lo habitual es ${eur(avg)}.`}
-      <span class="muted">Llevás ${vsTxt}.</span></p>
+      <span class="muted">Llevás ${vsTxt}.${usedC > 0.5 ? ` Sin contar ${eur(usedC)} pagados con apartados.` : ''}</span></p>
     ${F && F.items.length ? fixedLineHtml(F) : ''}
   </div>`;
 }
@@ -1947,6 +1982,19 @@ const presuOf = pid => { S.presu ??= {}; const p = (S.presu[pid] ??= {}); p.fixe
 const plog = (pid, m) => (S.presuLog ??= {})[pid + '|' + m] ?? {};
 const plogW = (pid, m) => { S.presuLog ??= {}; const l = (S.presuLog[pid + '|' + m] ??= {}); l.paid ??= {}; l.sep ??= {}; l.used ??= {}; return l; };
 const peopleOf = P => P === 'ALL' ? S.people.map(p => p.id) : [P];
+/* Plata usada de un apartado en un mes: ya estaba separada de antes, así que no cuenta contra ese mes.
+   l.uses = [{id, cat, v}] (cat = categoría del gasto, o '' si no se sabe); l.used[id] = suma por apartado (para los saldos).
+   byCat se descuenta de lo gastado en esa categoría; lo que no tiene categoría se suma de vuelta al total. */
+function usedBy(P, m){
+  const r = { total: 0, byCat: {}, uncat: 0 };
+  for (const pid of peopleOf(P)){
+    const l = S.presuLog?.[pid + '|' + m]; if (!l) continue;
+    const tot = Object.values(l.used || {}).reduce((a, v) => a + (+v || 0), 0); let withCat = 0;
+    for (const u of l.uses || []) if (u.cat){ r.byCat[u.cat] = (r.byCat[u.cat] || 0) + (+u.v || 0); withCat += +u.v || 0; }
+    r.total += tot; r.uncat += Math.max(0, tot - withCat);
+  }
+  return r;
+}
 const addMonths = (m, n) => { let [y, mm] = m.split('-').map(Number); mm += n; while (mm > 12){ mm -= 12; y++; } while (mm < 1){ mm += 12; y--; } return `${y}-${String(mm).padStart(2, '0')}`; };
 const mesCorto = m => MESES_LARGO[+m.slice(5) - 1].slice(0, 3) + ' ' + m.slice(2, 4);
 // lo juntado en un apartado o meta hasta el mes `upTo` (inclusive): lo que ya había + lo separado + sobrantes − lo usado
@@ -2006,7 +2054,7 @@ function planModel(P, cur = currentMonth()){
   const unassigned = income - fixedPlan - fundsM - goalsM - topes;  // lo que queda sin destino en el plan
   const needs = fixedPlan + fundsM + M.rows.filter(r => NEED_CATS.has(r.c)).reduce((a, r) => a + r.tope, 0);
   const wants = M.rows.filter(r => !NEED_CATS.has(r.c)).reduce((a, r) => a + r.tope, 0);
-  const left = flex - M.varSpent, endLeft = flex - M.varProj;
+  const left = flex - M.varSpent + M.usedM.uncat, endLeft = flex - M.varProj + M.usedM.uncat;   // lo pagado con apartados no cuenta
   return { ...M, P, cur, fixedRows, funds, goals, fixedPlan, fixedReal, fundsM, goalsM, topes, flex, unassigned, needs, wants, savings: goalsM + Math.max(0, unassigned), left, endLeft };
 }
 
@@ -2023,6 +2071,14 @@ function presModel(P, cur = currentMonth()){
     (mat[mo] ??= {})[e.simp] = (mat[mo][e.simp] || 0) + v;
     ((idx[mo] ??= {})[e.simp] ??= []).push({ d: +e.date.slice(8, 10), v });
   }
+  for (const k of Object.keys(S.presuLog || {})){
+    const [pid, mo] = k.split('|'); if (!peopleOf(P).includes(pid) || !mat[mo]) continue;
+    for (const u of S.presuLog[k].uses || []) if (u.cat && mat[mo][u.cat] != null){
+      const cut = Math.min(mat[mo][u.cat], +u.v || 0); mat[mo][u.cat] -= cut;
+      ((idx[mo] ??= {})[u.cat] ??= []).push({ d: 0, v: -cut });   // d 0: cuenta desde el principio del mes
+    }
+  }
+  const usedM = usedBy(P, cur);
   const dataMonths = Object.keys(mat).sort();
   const closed = dataMonths.length && dataMonths[0] < cur ? monthRange(dataMonths[0], prevMonth(cur)).slice(-12) : [];
   const cats = spendCats().filter(c => c !== 'Viajes' && (closed.some(m => mat[m]?.[c] > 0.5) || mat[cur]?.[c] > 0.5));
@@ -2054,7 +2110,7 @@ function presModel(P, cur = currentMonth()){
   const varSpent = rows.reduce((a, r) => a + r.spent, 0), varProj = rows.reduce((a, r) => a + r.proj, 0);
   const flexNormal = rows.reduce((a, r) => a + r.tope, 0);
   const fixedPlan = F.items.reduce((a, f) => a + (f.isPaid ? f.paidV : f.amount), 0) + peopleOf(P).reduce((a, pid) => a + Object.values(S.presu?.[pid]?.fixed || {}).reduce((b, f) => b + (+f.amount || 0), 0), 0);
-  return { cur, today, D, F, rows, trips, varSpent, varProj, flexNormal, fixedPlan, income: incomeFor(P, cur), closed, mat };
+  return { cur, today, D, F, rows, trips, varSpent, varProj, flexNormal, fixedPlan, income: incomeFor(P, cur), closed, mat, usedM };
 }
 
 const e0 = n => fmt0.format(Math.round(n)) + ' €';
@@ -2157,7 +2213,7 @@ function presMes(body, P){
        </button>`; }).join('')}</div>
        <div class="pres-leg small muted" style="margin-top:12px"><span><i style="background:var(--pos)"></i>gastado</span><span><i style="background:var(--pos);opacity:.3"></i>a dónde llega a fin de mes</span><span><i class="mk"></i>tope</span></div>`
       : '<p class="muted" style="margin:0">Todavía no hay gastos este mes.</p>'}
-      <div class="small muted" style="margin-top:8px">Tocá una categoría para ver sus gastos. Los viajes van por sus metas.</div>
+      <div class="small muted" style="margin-top:8px">${Q.usedM.total > 0.5 ? `Sin contar ${e0(Q.usedM.total)} pagados con apartados. ` : ''}Tocá una categoría para ver sus gastos. Los viajes van por sus metas.</div>
     </div>
   </div>`;
   body.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => openGastos({ month: cur, simp: b.dataset.cat }));
@@ -2165,12 +2221,42 @@ function presMes(body, P){
   if (!editable) return;
   body.querySelectorAll('[data-paid]').forEach(b => b.onclick = () => { const l = plogW(P, cur); if (l.paid[b.dataset.paid]) delete l.paid[b.dataset.paid]; else l.paid[b.dataset.paid] = true; save(); render(); });
   body.querySelectorAll('[data-sep]').forEach(b => b.onclick = () => { const l = plogW(P, cur), id = b.dataset.sep; if (l.sep[id] != null) delete l.sep[id]; else l.sep[id] = +b.dataset.v; save(); render(); });
-  body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
-    const v = parseFloat(String(prompt('¿Cuánto usaste de este apartado este mes? (€)') || '').replace(',', '.'));
-    if (!(v > 0)) return; const l = plogW(P, cur); l.used[b.dataset.use] = (l.used[b.dataset.use] || 0) + v; save(); render(); });
+  body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => openUseDialog(P, cur, b.dataset.use, Q.funds.find(f => f.id === b.dataset.use)));
   $('#leftGo') && ($('#leftGo').onclick = () => { plogW(P, prev).left = { id: $('#leftTo').value, v: +$('#leftGo').dataset.v }; save(); render(); toast('Listo: sumado a la meta'); });
   $('#leftSee') && ($('#leftSee').onclick = () => { ui.presTab = 'anio'; ui.presMes = prev; render(); });
   $('#leftNo') && ($('#leftNo').onclick = () => { plogW(P, prev).leftSkip = true; save(); render(); });
+}
+
+/* "Usé plata de este apartado": cuánto y en qué categoría se gastó, para no contarlo dos veces */
+function openUseDialog(P, cur, id, f){
+  const dlg = $('#dlg'), cats = spendCats().filter(c => c !== 'Viajes');
+  const guess = cats.includes('Extraordinarias') ? 'Extraordinarias' : '';
+  const draw = () => {
+    const l = plog(P, cur), list = (l.uses || []).map((u, i) => [u, i]).filter(([u]) => u.id === id);
+    const old = (l.used?.[id] || 0) - list.reduce((a, [u]) => a + (+u.v || 0), 0);
+    dlg.innerHTML = `<form method="dialog" class="fixed-dlg use-dlg">
+      <h3>Usé plata de ${esc(f?.name || 'este apartado')}</h3>
+      <p class="small muted" style="margin-top:0">Esa plata ya estaba separada: el gasto no cuenta contra ${MESES_LARGO[+cur.slice(5) - 1]} ni contra el tope de la categoría.</p>
+      <label>Cuánto <input id="useV" type="number" min="0" step="0.01" inputmode="decimal" placeholder="€"></label>
+      <label>En qué categoría está el gasto <select id="useC"><option value="">No sé / no está en Splitwise</option>${cats.map(c => `<option ${c === guess ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      ${list.length || old > 0.005 ? `<div class="fx-list" style="margin-top:12px">${list.map(([u, i]) => `<div class="fx-row"><span class="muted">−</span><span class="fx-n">${esc(u.cat || 'sin categoría')}</span><span></span><span class="fx-v">${eur(u.v)}</span><button type="button" class="icon" data-ud="${i}" title="Borrar">✕</button></div>`).join('')}
+        ${old > 0.005 ? `<div class="fx-row"><span class="muted">−</span><span class="fx-n">antes, sin categoría</span><span></span><span class="fx-v">${eur(old)}</span><button type="button" class="icon" data-ud="old" title="Borrar">✕</button></div>` : ''}</div>` : ''}
+      <div class="row" style="margin-top:16px;justify-content:flex-end;gap:8px"><button class="btn sec" value="no">Cerrar</button><button type="button" class="btn" id="useGo">Guardar</button></div></form>`;
+    dlg.querySelector('#useGo').onclick = () => {
+      const v = parseFloat(String($('#useV').value).replace(',', '.')); if (!(v > 0)) { $('#useV').focus(); return; }
+      const w = plogW(P, cur); (w.uses ??= []).push({ id, cat: $('#useC').value, v }); w.used[id] = (w.used[id] || 0) + v;
+      save(); dlg.close(); toast('Listo: no cuenta contra el mes');
+    };
+    dlg.querySelectorAll('[data-ud]').forEach(b => b.onclick = () => {
+      const w = plogW(P, cur);
+      if (b.dataset.ud === 'old') w.used[id] = (w.used[id] || 0) - old;
+      else { const [u] = w.uses.splice(+b.dataset.ud, 1); w.used[id] = (w.used[id] || 0) - (+u.v || 0); }
+      if (w.used[id] < 0.005) delete w.used[id];
+      save(); draw();
+    });
+  };
+  draw(); dlg.showModal(); setTimeout(() => $('#useV')?.focus(), 50);
+  whenClosed(dlg, () => render());
 }
 
 /* --- Plan: dónde se carga todo --- */
@@ -2303,9 +2389,9 @@ function presAnio(body, P){
 function monthClose(P, m){
   const Q = planModel(P, m), pids = peopleOf(P);
   const sum = k => pids.reduce((a, pid) => a + Object.values(plog(pid, m)[k] || {}).reduce((b, v) => b + v, 0), 0);
-  const sep = sum('sep'), used = sum('used');
-  // lo que se pagó con plata de un apartado no cuenta contra el mes (ya estaba separado de antes)
-  const left = Q.income - Q.fixedReal - Q.varSpent + used - sep;
+  const sep = sum('sep'), used = Q.usedM.total;
+  // lo que se pagó con plata de un apartado no cuenta contra el mes (ya estaba separado de antes): varSpent ya lo descuenta por categoría
+  const left = Q.income - Q.fixedReal - Q.varSpent + Q.usedM.uncat - sep;
   return { Q, sep, used, left, planLeft: Q.income - Q.fixedPlan - Q.fundsM - Q.goalsM - Q.topes };
 }
 
@@ -2339,7 +2425,7 @@ function cierreHtml(P, m){
       <div class="pl-st"><div class="l">Ingreso</div><div class="v">${e0(Q.income)}</div></div>
       <div class="pl-st"><div class="l"><i style="background:var(--s1)"></i>Fijos</div><div class="v">−${e0(Q.fixedReal)}</div><div class="p">plan ${e0(Q.fixedPlan)} · ${diff(Q.fixedReal, Q.fixedPlan)}</div></div>
       <div class="pl-st"><div class="l"><i style="background:var(--s7)"></i>Separado</div><div class="v">${sep > 0.5 ? '−' : ''}${e0(sep)}</div><div class="p">plan ${e0(planEnv)} · ${diff(sep, planEnv, true)}</div></div>
-      <div class="pl-st"><div class="l"><i style="background:var(--s3)"></i>Día a día</div><div class="v">−${e0(Q.varSpent)}</div><div class="p">tope ${e0(varTope)} · ${diff(Q.varSpent, varTope)}${used > 0.5 ? `<br>${e0(used)} salió de apartados` : ''}</div></div>
+      <div class="pl-st"><div class="l"><i style="background:var(--s3)"></i>Día a día</div><div class="v">−${e0(Q.varSpent)}</div><div class="p">tope ${e0(varTope)} · ${diff(Q.varSpent, varTope)}${used > 0.5 ? `<br>sin ${e0(used)} pagados con apartados` : ''}</div></div>
       <div class="pl-st big ${left < 0 ? 'neg' : ''}"><div class="l">${left >= 0 ? 'Sobró' : 'Faltó'}</div><div class="v">${e0(Math.abs(left))}</div><div class="p">el plan dejaba ${e0(planLeft)}${tripsSp > 0.5 ? `<br>✈️ viajes aparte: ${e0(tripsSp)}` : ''}</div></div>
     </div>
     ${leftHtml ? `<div class="cm-left">${leftHtml}</div>` : ''}`;
