@@ -208,6 +208,25 @@ main{max-width:1400px;margin:0 auto;padding:20px}
 .yr-track i:first-child{border-radius:5px 0 0 5px}
 .yr-track b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--text)}
 .yr-v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
+button.yr-row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:56px 1fr 74px;gap:10px;align-items:center;padding:7px 4px;margin:0 -4px;border-radius:6px;cursor:pointer;width:calc(100% + 8px)}
+button.yr-row:hover{background:var(--accent-soft)}
+button.yr-row.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+button.yr-row:focus-visible{outline:2px solid var(--accent)}
+/* cómo cerró un mes */
+.cm-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:-2px 0 14px;scrollbar-width:thin}
+.cm-chips button{font:inherit;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;white-space:nowrap;text-transform:capitalize}
+.cm-chips button.on{background:var(--accent);color:#fff;border-color:transparent}
+.cm-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media (max-width:640px){ .cm-steps{grid-template-columns:1fr 1fr} .cm-steps .pl-st.big{grid-column:1 / -1} }
+.cm-steps .pl-st .p{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
+.cm-steps .pl-st .p b{font-weight:700}
+.cm-steps .pl-st.big.neg{background:color-mix(in srgb,var(--neg) 12%,var(--panel))}.cm-steps .pl-st.big.neg .v{color:var(--neg)}
+.cm-li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.cm-li:first-of-type{border-top:0}
+.cm-li .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cm-li .n{overflow:hidden;text-overflow:ellipsis}
+.cm-sub{display:block;font-size:12px;color:var(--muted)}
+.cm-left{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .yr-next{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
 .yr-next:first-of-type{border-top:0}
 .yr-ev{display:inline-block;background:var(--bg);border-radius:7px;padding:2px 8px;margin:0 6px 4px 0;font-size:13px}
@@ -627,7 +646,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.12c';
+const APP_VERSION = '2026.12.12d';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -2088,9 +2107,10 @@ function presMes(body, P){
   const prev = prevMonth(cur), lp = editable ? plog(P, prev) : {};
   let leftHtml = '';
   if (editable && !lp.left && !lp.leftSkip && (Q.goals.length || Q.funds.length)){
-    const Qp = planModel(P, prev), real = Qp.income - Qp.fixedReal - Qp.varSpent - Object.values(lp.sep || {}).reduce((a, b) => a + b, 0);
-    if (Qp.income && real > 5) leftHtml = `<div class="panel pres-card pres-wide pl-leftover"><span>🎉 ${monthLabelLong(prev)} cerró con <b class="pos">${e0(real)}</b> de sobra.</span>
-      <span class="row" style="gap:6px">Mandarlo a <select id="leftTo">${[...Q.goals.filter(g => !g.trip), ...Q.funds].map(g => `<option value="${esc(g.id)}">${esc((g.emoji ? g.emoji + ' ' : '') + g.name)}</option>`).join('')}</select>
+    const { Q: Qp, left: real } = monthClose(P, prev), dest = [...Q.goals.filter(g => !g.trip), ...Q.funds];
+    if (Qp.income && real > 5) leftHtml = !dest.length ? `<div class="panel pres-card pres-wide pl-leftover"><span>🎉 ${monthLabelLong(prev)} cerró con <b class="pos">${e0(real)}</b> de sobra. <button class="lk" id="leftSee">Ver ${MESES_LARGO[+prev.slice(5) - 1]} ›</button></span>
+      <span class="row" style="gap:6px"><button class="btn sec" data-ptab2="plan">Crear una meta para guardarlo</button><button class="icon" id="leftNo" title="No, dejarlo">✕</button></span></div>` : `<div class="panel pres-card pres-wide pl-leftover"><span>🎉 ${monthLabelLong(prev)} cerró con <b class="pos">${e0(real)}</b> de sobra. <button class="lk" id="leftSee">Ver ${MESES_LARGO[+prev.slice(5) - 1]} ›</button></span>
+      <span class="row" style="gap:6px">Mandarlo a <select id="leftTo">${dest.map(g => `<option value="${esc(g.id)}">${esc((g.emoji ? g.emoji + ' ' : '') + g.name)}</option>`).join('')}</select>
       <button class="btn" id="leftGo" data-v="${Math.round(real)}">Mandar</button><button class="icon" id="leftNo" title="No, dejarlo">✕</button></span></div>`;
   }
   const envRow = (g, kind) => {
@@ -2149,6 +2169,7 @@ function presMes(body, P){
     const v = parseFloat(String(prompt('¿Cuánto usaste de este apartado este mes? (€)') || '').replace(',', '.'));
     if (!(v > 0)) return; const l = plogW(P, cur); l.used[b.dataset.use] = (l.used[b.dataset.use] || 0) + v; save(); render(); });
   $('#leftGo') && ($('#leftGo').onclick = () => { plogW(P, prev).left = { id: $('#leftTo').value, v: +$('#leftGo').dataset.v }; save(); render(); toast('Listo: sumado a la meta'); });
+  $('#leftSee') && ($('#leftSee').onclick = () => { ui.presTab = 'anio'; ui.presMes = prev; render(); });
   $('#leftNo') && ($('#leftNo').onclick = () => { plogW(P, prev).leftSkip = true; save(); render(); });
 }
 
@@ -2229,13 +2250,16 @@ function presPlan(body, P){
 function presAnio(body, P){
   const cur = currentMonth(), past = [], next = [];
   const mat = monthlyMatrix(P);
-  for (let i = 6; i >= 1; i--){
+  for (let i = 12; i >= 1; i--){
     const m = addMonths(cur, -i), inc = incomeFor(P, m), sp = Object.values(mat[m] || {}).reduce((a, b) => a + b, 0), tr = mat[m]?.Viajes || 0;
     if (inc || sp) past.push({ m, inc, sp, tr });
   }
+  const chart = past.slice(-6);
+  for (const r of chart) if (r.inc) r.left = monthClose(P, r.m).left;
+  const sel = past.some(r => r.m === ui.presMes) ? ui.presMes : past.length ? past[past.length - 1].m : null;
   const Q = planModel(P);
   const curSp = Object.values(mat[cur] || {}).reduce((a, b) => a + b, 0);
-  const max = Math.max(...past.map(r => Math.max(r.inc, r.sp)), Q.income, curSp, 1);
+  const max = Math.max(...chart.map(r => Math.max(r.inc, r.sp)), Q.income, curSp, 1);
   for (let i = 1; i <= 12; i++){
     const m = addMonths(cur, i), ev = [];
     for (const f of Q.funds) if (+f.every && fundNext(f, m) === m) ev.push(['🧺', f.name, +f.amount]);
@@ -2245,17 +2269,20 @@ function presAnio(body, P){
     if (ev.length) next.push({ m, ev });
   }
   const savedTot = Q.goals.reduce((a, g) => a + Math.max(0, g.bal), 0) + Q.funds.reduce((a, f) => a + Math.max(0, f.bal), 0);
-  const row = r => { const sal = r.inc - r.sp; return `<div class="yr-row">
+  const row = (r, isCur) => { const sal = r.left ?? r.inc - r.sp; return `<${isCur ? 'div' : 'button'} class="yr-row${isCur ? ' yr-cur' : ''}${r.m === sel ? ' on' : ''}" ${isCur ? '' : `data-mes="${r.m}" title="Ver cómo cerró ${MESES_LARGO[+r.m.slice(5) - 1]}"`}>
     <span class="yr-m">${mesCorto(r.m)}</span>
     <span class="yr-track"><i style="width:${(r.sp - r.tr) / max * 100}%;background:var(--s-other)"></i><i style="width:${r.tr / max * 100}%;background:var(--s7)"></i>${r.inc ? `<b style="left:${r.inc / max * 100}%"></b>` : ''}</span>
-    <span class="yr-v ${sal >= 0 ? 'pos' : 'neg'}">${r.inc ? (sal >= 0 ? '+' : '−') + e0(Math.abs(sal)) : ''}</span></div>`; };
-  const avg = past.filter(r => r.inc).length ? past.filter(r => r.inc).reduce((a, r) => a + r.inc - r.sp, 0) / past.filter(r => r.inc).length : null;
+    ${isCur ? '<span class="yr-v muted small">en curso</span>' : `<span class="yr-v ${sal >= 0 ? 'pos' : 'neg'}">${r.inc ? (sal >= 0 ? '+' : '−') + e0(Math.abs(sal)) : ''}</span>`}</${isCur ? 'div' : 'button'}>`; };
+  const wInc = chart.filter(r => r.inc), avg = wInc.length ? wInc.reduce((a, r) => a + r.left, 0) / wInc.length : null;
   body.innerHTML = `<div class="pres-grid">
+   ${sel ? `<div class="panel pres-card pres-wide" id="cmPanel">
+     <div class="cm-chips">${past.map(r => `<button data-mes="${r.m}" class="${r.m === sel ? 'on' : ''}">${mesCorto(r.m)}</button>`).join('')}</div>
+     ${cierreHtml(P, sel)}` : ''}
    <div class="panel pres-card">
      <h2 class="pres-h">Cómo cerraron los meses${avg != null ? `<span class="status ${avg >= 0 ? 'good' : 'crit'}">${avg >= 0 ? '+' : '−'}${e0(Math.abs(avg))} por mes</span>` : ''}</h2>
-     ${past.map(row).join('')}
-     ${row({ m: cur, inc: Q.income, sp: curSp, tr: mat[cur]?.Viajes || 0 }).replace('yr-row', 'yr-row yr-cur').replace(/<span class="yr-v [a-z]+">[^<]*<\/span>/, '<span class="yr-v muted small">en curso</span>')}
-     <div class="pres-leg small muted" style="margin-top:10px"><span><i style="background:var(--s-other)"></i>gastado</span><span><i style="background:var(--s7)"></i>viajes</span><span><i class="mk"></i>ingreso</span><span>número: lo que sobró</span></div>
+     ${chart.map(r => row(r)).join('')}
+     ${row({ m: cur, inc: Q.income, sp: curSp, tr: mat[cur]?.Viajes || 0 }, true)}
+     <div class="pres-leg small muted" style="margin-top:10px"><span><i style="background:var(--s-other)"></i>gastado</span><span><i style="background:var(--s7)"></i>viajes</span><span><i class="mk"></i>ingreso</span><span>número: lo que sobró (sin viajes)</span><span>tocá un mes para verlo</span></div>
    </div>
    <div class="panel pres-card">
      <h2 class="pres-h">Lo que viene${savedTot > 0.5 ? `<span class="muted small">juntado ${e0(savedTot)}</span>` : ''}</h2>
@@ -2263,6 +2290,84 @@ function presAnio(body, P){
      <div class="small muted" style="margin-top:10px">Próximos 12 meses: vencimientos de apartados, metas y viajes planeados.</div>
    </div>
   </div>`;
+  body.querySelectorAll('[data-mes]').forEach(b => b.onclick = () => {
+    ui.presMes = b.dataset.mes; render();
+    if (b.classList.contains('yr-row')) $('#cmPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  if (sel) bindCierre(body, P, sel);
+  const chip = body.querySelector('.cm-chips button.on'); if (chip) chip.parentElement.scrollLeft = chip.offsetLeft - chip.parentElement.offsetLeft - 40;
+}
+
+/* lo que sobró de un mes cerrado: ingreso − fijos − día a día (sin lo pagado con apartados) − lo separado.
+   Lo usan el aviso de "Este mes", el gráfico de Año y el detalle del mes. Los viajes van aparte (por sus metas). */
+function monthClose(P, m){
+  const Q = planModel(P, m), pids = peopleOf(P);
+  const sum = k => pids.reduce((a, pid) => a + Object.values(plog(pid, m)[k] || {}).reduce((b, v) => b + v, 0), 0);
+  const sep = sum('sep'), used = sum('used');
+  // lo que se pagó con plata de un apartado no cuenta contra el mes (ya estaba separado de antes)
+  const left = Q.income - Q.fixedReal - Q.varSpent + used - sep;
+  return { Q, sep, used, left, planLeft: Q.income - Q.fixedPlan - Q.fundsM - Q.goalsM - Q.topes };
+}
+
+/* --- Cómo cerró un mes: plan contra lo que pasó --- */
+function cierreHtml(P, m){
+  const { Q, sep, used, left, planLeft } = monthClose(P, m), editable = P !== 'ALL', mes = MESES_LARGO[+m.slice(5) - 1];
+  const varTope = Q.rows.reduce((a, r) => a + r.tope, 0), planEnv = Q.fundsM + Q.goalsM;
+  const diff = (real, plan, more) => { const d = real - plan; if (Math.abs(d) < 1) return '<span class="pos">justo</span>';
+    const bad = more ? d < 0 : d > 0; return `<span class="${bad ? 'neg' : 'pos'}">${d > 0 ? '+' : '−'}${e0(Math.abs(d))}</span>`; };
+  const scale = Math.max(...Q.rows.map(r => Math.max(r.spent, r.tope)), 1);
+  const rows = [...Q.rows].filter(r => r.spent > 0.5 || r.tope > 0.5).sort((a, b) => (b.spent - b.tope) - (a.spent - a.tope));
+  const nOver = rows.filter(r => r.tope && r.spent > r.tope + 1).length;
+  const tripsSp = (monthlyMatrix(P)[m]?.Viajes) || 0;
+  // apartados y metas: lo planeado contra lo separado ese mes
+  const envs = [...Q.funds.map(f => ({ ...f, kind: '🧺' })), ...Q.goals.map(g => ({ ...g, kind: g.emoji || (g.trip ? '✈️' : '🎯') }))].filter(g => g.monthly > 0 || g.done);
+  const sepOf = g => plog(g.pid, m).sep?.[g.id], usedOf = g => plog(g.pid, m).used?.[g.id] || 0;
+  // sobrante: a dónde fue
+  const lgs = peopleOf(P).map(pid => [pid, plog(pid, m)]), leftTo = lgs.filter(([, l]) => l.left);
+  const nameOf = (pid, id) => { const x = [...Q.funds, ...Q.goals].find(g => g.id === id && g.pid === pid); return x ? (x.emoji ? x.emoji + ' ' : '') + x.name : 'una meta'; };
+  let leftHtml = '';
+  if (leftTo.length) leftHtml = leftTo.map(([pid, l]) => `<span>Sobrante → <b>${esc(nameOf(pid, l.left.id))}</b> ${e0(l.left.v)}</span>`).join('');
+  else if (left > 5 && editable && Q.income){
+    const dest = [...Q.goals.filter(g => !g.trip && g.pid === P), ...Q.funds.filter(f => f.pid === P)];
+    leftHtml = dest.length ? `<span>¿Qué hacés con los ${e0(left)}?</span><span class="row" style="gap:6px">Mandarlo a <select id="cmLeftTo">${dest.map(g => `<option value="${esc(g.id)}">${esc((g.emoji ? g.emoji + ' ' : '') + g.name)}</option>`).join('')}</select><button class="btn" id="cmLeftGo" data-v="${Math.round(left)}">Mandar</button></span>`
+      : `<span class="muted">Los ${e0(left)} quedaron sin destino. Creá una meta en <button class="lk" data-ptab2="plan">Plan ›</button> para guardarlos.</span>`;
+  }
+  const fx = Q.fixedRows;
+  const head = !Q.income ? `<h2 class="pres-h">Cómo cerró ${mes}</h2><p class="muted" style="margin:0">Falta el ingreso de ${mes}. <button class="lk" data-go="beca">Cargarlo en ${esc(incomeTitle())} ›</button></p>` : `
+    <h2 class="pres-h">Cómo cerró ${mes}<span class="status ${left >= 0 ? 'good' : 'crit'}">${left >= 0 ? `✓ Sobraron ${e0(left)}` : `▲ Faltaron ${e0(-left)}`}</span></h2>
+    <div class="cm-steps">
+      <div class="pl-st"><div class="l">Ingreso</div><div class="v">${e0(Q.income)}</div></div>
+      <div class="pl-st"><div class="l"><i style="background:var(--s1)"></i>Fijos</div><div class="v">−${e0(Q.fixedReal)}</div><div class="p">plan ${e0(Q.fixedPlan)} · ${diff(Q.fixedReal, Q.fixedPlan)}</div></div>
+      <div class="pl-st"><div class="l"><i style="background:var(--s7)"></i>Separado</div><div class="v">${sep > 0.5 ? '−' : ''}${e0(sep)}</div><div class="p">plan ${e0(planEnv)} · ${diff(sep, planEnv, true)}</div></div>
+      <div class="pl-st"><div class="l"><i style="background:var(--s3)"></i>Día a día</div><div class="v">−${e0(Q.varSpent)}</div><div class="p">tope ${e0(varTope)} · ${diff(Q.varSpent, varTope)}${used > 0.5 ? `<br>${e0(used)} salió de apartados` : ''}</div></div>
+      <div class="pl-st big ${left < 0 ? 'neg' : ''}"><div class="l">${left >= 0 ? 'Sobró' : 'Faltó'}</div><div class="v">${e0(Math.abs(left))}</div><div class="p">el plan dejaba ${e0(planLeft)}${tripsSp > 0.5 ? `<br>✈️ viajes aparte: ${e0(tripsSp)}` : ''}</div></div>
+    </div>
+    ${leftHtml ? `<div class="cm-left">${leftHtml}</div>` : ''}`;
+  return `${head}</div>
+  <div class="panel pres-card">
+    <h2 class="pres-h">Día a día contra el tope${rows.length ? `<span class="status ${nOver ? 'warn' : 'good'}">${nOver ? `▲ ${nOver} pasada${nOver > 1 ? 's' : ''}` : '✓ Todo en el tope'}</span>` : ''}</h2>
+    ${rows.length ? `<div class="pres-rows">${rows.map(r => { const over = r.tope && r.spent > r.tope + 1, col = over ? 'var(--neg)' : 'var(--pos)'; return `
+      <button class="pres-row" data-cat="${esc(r.c)}" title="Gastado ${eur(r.spent)} · tope ${eur(r.tope)}">
+        <span class="pres-lbl"><i style="background:${catColor(r.c)}"></i>${esc(r.c)}</span>
+        <span class="pres-track"><i style="width:${r.spent / scale * 100}%;background:${col}"></i>${r.tope ? `<b style="left:${r.tope / scale * 100}%"></b>` : ''}</span>
+        <span class="pres-num"><b>${eurShort(r.spent)}</b> de ${eurShort(r.tope)} €</span></button>`; }).join('')}</div>
+      <div class="pres-leg small muted" style="margin-top:12px"><span><i style="background:var(--pos)"></i>dentro</span><span><i style="background:var(--neg)"></i>pasado</span><span><i class="mk"></i>tope</span></div>`
+    : '<p class="muted" style="margin:0">Sin gastos del día a día.</p>'}
+  </div>
+  <div class="panel pres-card">
+    <h2 class="pres-h">Fijos${fx.length ? `<span class="status ${fx.every(f => f.paid) ? 'good' : 'warn'}">${fx.filter(f => f.paid).length} de ${fx.length} pagados</span>` : ''}</h2>
+    ${fx.length ? fx.map(f => `<div class="cm-li"><span class="${f.paid ? 'pos' : 'warn-t'}">${f.paid ? '✓' : '○'}</span><span class="n">${esc(f.name)}${f.paid ? '' : '<span class="cm-sub">no apareció ese mes</span>'}</span><span class="v">${eur(f.paid ? f.paidV : f.plan)}</span></div>`).join('') : '<p class="muted" style="margin:0">Sin fijos.</p>'}
+    <h2 class="pres-h" style="margin-top:18px">Apartados y metas</h2>
+    ${envs.length ? envs.map(g => { const v = sepOf(g), u = usedOf(g); return `<div class="cm-li"><span class="${v != null ? 'pos' : 'warn-t'}">${v != null ? '✓' : '○'}</span>
+      <span class="n">${g.kind} ${esc(g.name)}<span class="cm-sub">${v != null ? 'separado' : 'no separado'} · plan ${e0(g.monthly)}${u ? ` · usado ${e0(u)}` : ''}</span></span><span class="v">${v != null ? e0(v) : '—'}</span></div>`; }).join('')
+      : '<p class="muted" style="margin:0">No había apartados ni metas.</p>'}
+  </div>`;
+}
+function bindCierre(box, P, m){
+  box.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => openGastos({ month: m, simp: b.dataset.cat }));
+  box.querySelectorAll('[data-ptab2]').forEach(b => b.onclick = () => { ui.presTab = 'plan'; render(); });
+  box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { view = b.dataset.go; render(); });
+  $('#cmLeftGo') && ($('#cmLeftGo').onclick = () => { plogW(P, m).left = { id: $('#cmLeftTo').value, v: +$('#cmLeftGo').dataset.v }; save(); render(); toast('Listo: sumado a la meta'); });
 }
 
 function sparkline(vals, color){
