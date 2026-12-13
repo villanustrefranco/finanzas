@@ -249,7 +249,7 @@ button.yr-row:focus-visible{outline:2px solid var(--accent)}
 .cm-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:-2px 0 14px;scrollbar-width:thin}
 .cm-chips button{font:inherit;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;white-space:nowrap;text-transform:capitalize}
 .cm-chips button.on{background:var(--accent);color:#fff;border-color:transparent}
-.cm-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cm-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 @media (max-width:640px){ .cm-steps{grid-template-columns:1fr 1fr} .cm-steps .pl-st.big{grid-column:1 / -1} }
 .cm-steps .pl-st .p{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
 .cm-steps .pl-st .p b{font-weight:700}
@@ -681,7 +681,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.13b';
+const APP_VERSION = '2026.12.13c';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -2056,10 +2056,11 @@ function planModel(P, cur = currentMonth()){
   const fixedRows = [], funds = [], goals = [];
   // fijos detectados en Splitwise
   for (const f of M.F.items) fixedRows.push({ id: f.key, auto: true, name: f.name, day: f.isPaid ? +f.paid[0].date.slice(8, 10) : f.day, plan: f.isPaid ? f.paidV : f.amount,
-    paid: f.isPaid, paidV: f.paidV, late: f.late, real: f.isPaid ? f.paidV : f.amount });
+    paid: f.isPaid, paidV: f.paidV, late: f.late, real: f.isPaid ? f.paidV : cur < currentMonth() ? 0 : f.amount });   // mes cerrado: si no apareció, no se pagó
   for (const pid of pids){
     const pr = S.presu?.[pid] || {}, lg = plog(pid, cur), sep = lg.sep || {};
     for (const [id, f] of Object.entries(pr.fixed || {})){
+      if (!String(f.name || '').trim() && !(+f.amount > 0)) continue;   // fila vacía que quedó a medio cargar en Plan
       const paid = !!lg.paid?.[id], late = !paid && M.today > (+f.day || 1) + 5 && cur === currentMonth();
       fixedRows.push({ id, pid, auto: false, name: f.name, day: +f.day || 1, plan: +f.amount || 0, paid, paidV: paid ? +f.amount || 0 : 0, late, real: +f.amount || 0 });
     }
@@ -2407,7 +2408,7 @@ function presAnio(body, P){
      <h2 class="pres-h">Cómo cerraron los meses${avg != null ? `<span class="status ${avg >= 0 ? 'good' : 'crit'}">${avg >= 0 ? '+' : '−'}${e0(Math.abs(avg))} por mes</span>` : ''}</h2>
      ${chart.map(r => row(r)).join('')}
      ${row({ m: cur, inc: Q.income, sp: curSp, tr: mat[cur]?.Viajes || 0 }, true)}
-     <div class="pres-leg small muted" style="margin-top:10px"><span><i style="background:var(--s-other)"></i>gastado</span><span><i style="background:var(--s7)"></i>viajes</span><span><i class="mk"></i>ingreso</span><span>número: lo que sobró (sin viajes)</span><span>tocá un mes para verlo</span></div>
+     <div class="pres-leg small muted" style="margin-top:10px"><span><i style="background:var(--s-other)"></i>gastado</span><span><i style="background:var(--s7)"></i>viajes</span><span><i class="mk"></i>ingreso</span><span>número: lo que sobró</span><span>tocá un mes para verlo</span></div>
    </div>
    <div class="panel pres-card">
      <h2 class="pres-h">Lo que viene${savedTot > 0.5 ? `<span class="muted small">juntado ${e0(savedTot)}</span>` : ''}</h2>
@@ -2430,13 +2431,15 @@ function monthClose(P, m){
   const sum = k => pids.reduce((a, pid) => a + Object.values(plog(pid, m)[k] || {}).reduce((b, v) => b + v, 0), 0);
   const sep = sum('sep'), used = Q.usedM.total;
   // lo que se pagó con plata de un apartado no cuenta contra el mes (ya estaba separado de antes): varSpent ya lo descuenta por categoría
-  const left = Q.income - Q.fixedReal - Q.varSpent + Q.usedM.uncat - sep;
-  return { Q, sep, used, left, planLeft: Q.income - Q.fixedPlan - Q.fundsM - Q.goalsM - Q.topes };
+  // los viajes también cuentan: salieron de la plata de ese mes (salvo los marcados "pagado con ahorros", que vuelven en uncat)
+  const trips = monthlyMatrix(P)[m]?.Viajes || 0;
+  const left = Q.income - Q.fixedReal - Q.varSpent - trips + Q.usedM.uncat - sep;
+  return { Q, sep, used, trips, left, planLeft: Q.income - Q.fixedPlan - Q.fundsM - Q.goalsM - Q.topes };
 }
 
 /* --- Cómo cerró un mes: plan contra lo que pasó --- */
 function cierreHtml(P, m){
-  const { Q, sep, used, left, planLeft } = monthClose(P, m), editable = P !== 'ALL', mes = MESES_LARGO[+m.slice(5) - 1];
+  const { Q, sep, used, left, planLeft } = monthClose(P, m), trips = Math.max(0, monthClose(P, m).trips - envExpUses().filter(u => u.m === m && !u.cat && peopleOf(P).includes(u.pid)).reduce((a, u) => a + u.v, 0)), editable = P !== 'ALL', mes = MESES_LARGO[+m.slice(5) - 1];
   const varTope = Q.rows.reduce((a, r) => a + r.tope, 0), planEnv = Q.fundsM + Q.goalsM;
   const diff = (real, plan, more) => { const d = real - plan; if (Math.abs(d) < 1) return '<span class="pos">justo</span>';
     const bad = more ? d < 0 : d > 0; return `<span class="${bad ? 'neg' : 'pos'}">${d > 0 ? '+' : '−'}${e0(Math.abs(d))}</span>`; };
@@ -2465,7 +2468,8 @@ function cierreHtml(P, m){
       <div class="pl-st"><div class="l"><i style="background:var(--s1)"></i>Fijos</div><div class="v">−${e0(Q.fixedReal)}</div><div class="p">plan ${e0(Q.fixedPlan)} · ${diff(Q.fixedReal, Q.fixedPlan)}</div></div>
       <div class="pl-st"><div class="l"><i style="background:var(--s7)"></i>Separado</div><div class="v">${sep > 0.5 ? '−' : ''}${e0(sep)}</div><div class="p">plan ${e0(planEnv)} · ${diff(sep, planEnv, true)}</div></div>
       <div class="pl-st"><div class="l"><i style="background:var(--s3)"></i>Día a día</div><div class="v">−${e0(Q.varSpent)}</div><div class="p">tope ${e0(varTope)} · ${diff(Q.varSpent, varTope)}${used > 0.5 ? `<br>sin ${e0(used)} pagados con lo ahorrado` : ''}</div></div>
-      <div class="pl-st big ${left < 0 ? 'neg' : ''}"><div class="l">${left >= 0 ? 'Sobró' : 'Faltó'}</div><div class="v">${e0(Math.abs(left))}</div><div class="p">el plan dejaba ${e0(planLeft)}${tripsSp > 0.5 ? `<br>✈️ viajes aparte: ${e0(tripsSp)}` : ''}</div></div>
+      <div class="pl-st"><div class="l"><i style="background:var(--s7)"></i>✈️ Viajes</div><div class="v">${trips > 0.5 ? '−' : ''}${e0(trips)}</div><div class="p">${tripsSp - trips > 0.5 ? `${e0(tripsSp - trips)} con ahorros` : ''}</div></div>
+      <div class="pl-st big ${left < 0 ? 'neg' : ''}"><div class="l">${left >= 0 ? 'Sobró' : 'Faltó'}</div><div class="v">${e0(Math.abs(left))}</div><div class="p">el plan dejaba ${e0(planLeft)}</div></div>
     </div>
     ${leftHtml ? `<div class="cm-left">${leftHtml}</div>` : ''}`;
   return `${head}</div>
