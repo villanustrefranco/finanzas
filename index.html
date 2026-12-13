@@ -604,7 +604,14 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .xc:first-child{border-top:0}
 .xc:active{background:var(--accent-soft)}
 .xc.off{opacity:.5}
-.xc-av{width:32px;height:32px;border-radius:50%;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.av{position:relative;flex:none;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;vertical-align:middle}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.xc-av{width:34px;height:34px;font-size:14px}
+.av-xs{width:16px;height:16px;font-size:9px;margin-right:5px;vertical-align:-3px}
+.who-b{display:inline-flex;align-items:center;gap:8px}
+.acct-btn{position:relative;overflow:hidden}
+.acct-btn img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.acct-pic{float:right;width:40px;height:40px;border-radius:50%;margin-left:10px;object-fit:cover}
 .xc-m{display:flex;flex-direction:column;min-width:0;gap:1px}
 .xc-t{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xc-w{font-size:13px}
@@ -711,7 +718,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.13d';
+const APP_VERSION = '2026.12.13e';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -723,6 +730,7 @@ const DEFAULT_STATE = () => ({
   // cada hogar define sus personas y su ingreso; todo viaja en su archivo de datos, nada en el código
   home: { name: '', income: 'each', incomeName: 'Ingresos' },   // income: 'same' = el mismo para todos · 'each' = uno por persona
   people: [],     // { id, name, aliases: [columna en el CSV de Splitwise], keyword }
+  photos: {},     // foto de la cuenta de Google de cada persona (id → link), para los círculos
   simpCats: ['Vivienda y Fijos','Supermercado','Salidas y Ocio','Transporte','Articulos de Hogar','Extraordinarias','Viajes','Otros','Pagos','Descarte'],
   excludedCats: ['Pagos','Descarte'],
   catMap: {
@@ -1198,7 +1206,21 @@ function render(){
   renderInner();
   restoreFocus(sig);
 }
+let photoChecked = '';
+function syncMyPhoto(){
+  const me = myId();
+  if (!ONLINE || cloudBooting || !cloudPhoto || !me || photoChecked === me + cloudPhoto) return;
+  photoChecked = me + cloudPhoto;
+  if (!S.photos) S.photos = {};
+  if (S.photos[me] !== cloudPhoto){ S.photos[me] = cloudPhoto; setTimeout(save, 0); }
+}
+// círculo de una persona: foto de Google si hay, si no la inicial con su color
+function avatarHtml(pid, cls = 'av'){
+  const url = S.photos?.[pid];
+  return `<span class="${cls}" style="background:${pid ? personColor(pid) : 'var(--muted)'}" title="${pid ? esc(personName(pid)) : ''}">${pid ? esc(personName(pid)[0] || '?') : '·'}${url ? `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+}
 function renderInner(){
+  syncMyPhoto();
   ensureFab();
   if (!cloudBooting && S.people.length && S.recur && Object.keys(S.recur).length) runRecurring();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
@@ -4321,7 +4343,7 @@ function renderGastos(main){
   <thead><tr><th>Fecha</th><th>Descripción <span style="font-weight:400">· quién pagó</span></th><th>Categoría</th><th>Origen</th><th class="num">Monto</th>${S.people.map(p=>`<th class="num">${esc(p.name)}</th>`).join('')}<th></th></tr></thead>
   <tbody>${list.slice(0,LIMIT).map(e => `<tr style="${e.excluded?'opacity:.5':''}">
     <td class="c-date">${e.date}</td>
-    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${expFrom(e)?' <span class="tag" title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>':''}<span class="orig">${esc(expWhoLine(e))}</span></td>
+    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${expFrom(e)?' <span class="tag" title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>':''}<span class="orig">${expPayer(e) || expOwner(e) ? avatarHtml(expPayer(e) || expOwner(e), 'av av-xs') : ''}${esc(expWhoLine(e))}</span></td>
     <td class="c-cat"><select data-id="${esc(e.id)}" class="simpSel">${S.simpCats.map(c=>`<option ${e.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select></td>
     <td class="muted c-orig">${esc(originLabel(e.origin))}</td>
     <td class="num c-amt">${e.cur==='EUR'?eur(e.cost):`${e.cost.toLocaleString('es-ES')} ${esc(e.cur)} <span class="muted small">(${eur(e.costEUR)})</span>`}</td>
@@ -4382,7 +4404,7 @@ function expCardHtml(e){
   const amt = e.cur === 'EUR' ? eur(e.cost) : `${e.cost.toLocaleString('es-ES')} ${esc(e.cur)}`;
   const tags = `${e.issue ? ' <span class="tag warn">sin asignar</span>' : ''}${e.recur ? ' <span title="Gasto programado">🔁</span>' : ''}${expFrom(e) ? ' <span title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>' : ''}`;
   return `<button class="xc ${e.excluded ? 'off' : ''}" data-edit="${esc(e.id)}">
-    <span class="xc-av" style="background:${who ? personColor(who) : 'var(--muted)'}" title="${who ? 'Pagó ' + esc(personName(who)) : ''}">${who ? esc(personName(who)[0]) : '·'}</span>
+    ${avatarHtml(who, 'xc-av av')}
     <span class="xc-m"><span class="xc-t">${esc(e.desc)}${tags}</span>
       <span class="xc-w">${esc(expWhoLine(e))}</span>
       <span class="xc-s">${fmtDay(e.date)} · ${e.origin === PERSONAL ? '👤 Personal' : (g?.trip ? '✈️ ' : '🏠 ') + esc(e.origin.replace(/^Viaje - /, ''))} · ${esc(e.simp)}</span></span>
@@ -4412,7 +4434,7 @@ function askWhoAmI(then){
   const dlg = $('#dlg');
   dlg.innerHTML = `<form method="dialog" class="qe"><h3>¿Quién sos en este dispositivo?</h3>
     <p class="small muted" style="margin-top:0">Así, cuando cargues un gasto, aparece por defecto que pagaste vos. Lo podés cambiar en Configuración.</p>
-    <div class="who-btns">${S.people.map(p => `<button class="btn sec" value="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>
+    <div class="who-btns">${S.people.map(p => `<button class="btn sec who-b" value="${esc(p.id)}">${avatarHtml(p.id)}${esc(p.name)}</button>`).join('')}</div>
     <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn sec" value="cancel" formnovalidate style="background:none">Cancelar</button></div></form>`;
   dlg.showModal();
   whenClosed(dlg, v => { if (!S.people.some(p => p.id === v)) return; setMyId(v); toast(`Listo: en este dispositivo sos ${personName(v)}`); then && then(); });
@@ -5293,7 +5315,7 @@ function renderConfig(main){
     ${S.people.length > 1 ? `<div class="row" style="margin-bottom:10px"><label class="small"><b>En este dispositivo sos</b> <select id="yoSel"><option value="">Sin elegir</option>${S.people.map(p => `<option value="${esc(p.id)}" ${myId() === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
       <span class="small muted">Al cargar un gasto, aparece que pagaste vos.</span></div>` : ''}
     <p class="muted small">Alias = nombre exacto de la columna en el CSV (separá varios con coma). La palabra clave se busca en la descripción cuando el saldo es 0 (ej. "farmacia - ANA").</p>
-    ${S.people.map((p,i) => `<div class="row" style="margin-bottom:8px"><input data-pn="${i}" value="${esc(p.name)}" style="width:100px">
+    ${S.people.map((p,i) => `<div class="row" style="margin-bottom:8px">${avatarHtml(p.id)}<input data-pn="${i}" value="${esc(p.name)}" style="width:100px">
       <input data-pa="${i}" value="${esc(p.aliases.join(', '))}" style="flex:1;min-width:160px"><input data-pk="${i}" value="${esc(p.keyword)}" style="width:90px"></div>`).join('')}</div>
 
   <div class="panel"><h2>Monedas</h2>
@@ -5596,6 +5618,8 @@ const cloudRedirect = () => location.origin + location.pathname;
 // cloudTok: { at, exp, email }. "email" queda aunque venza el permiso: sirve para volver a entrar sin elegir la cuenta
 let cloudTok = (() => { try { return JSON.parse(localStorage.getItem(G_KEY)); } catch(e){ return null; } })();
 let cloudUser = cloudTok?.email || '';
+const PHOTO_KEY = 'finanzas4b205.foto';
+let cloudPhoto = (() => { try { return localStorage.getItem(PHOTO_KEY) || ''; } catch(_){ return ''; } })();
 const cloudSignedIn = () => !!cloudTok?.email || !!(cloudTok?.at && cloudTok.exp > Date.now());
 const cloudValid = () => !!(cloudTok?.at && cloudTok.exp > Date.now());
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -5646,7 +5670,7 @@ async function cloudAccess(){
 }
 function cloudLogout(forgetFolder = true){
   const at = cloudTok?.at;
-  cloudTok = null; cloudUser = '';
+  cloudTok = null; cloudUser = ''; cloudPhoto = ''; try { localStorage.removeItem(PHOTO_KEY); } catch(_){}
   try { localStorage.removeItem(G_KEY); if (forgetFolder) localStorage.removeItem(CLOUD_FOLDER_KEY); } catch(e){}
   if (at) fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(at), { method: 'POST' }).catch(() => {});
 }
@@ -5812,8 +5836,9 @@ async function cloudStart(){
   const prev = (cloudTok.email || '').toLowerCase();
   let email;
   try {
-    const u = await gapi('/about?fields=user(displayName,emailAddress)');
+    const u = await gapi('/about?fields=user(displayName,emailAddress,photoLink)');
     email = u.user.emailAddress || ''; cloudUser = u.user.displayName || email;
+    cloudPhoto = u.user.photoLink || ''; try { localStorage.setItem(PHOTO_KEY, cloudPhoto); } catch(_){}
   } catch(e){
     if (cloudBooting){ $('#main').innerHTML = '<div class="panel"><p>No se pudo confirmar tu cuenta con Google (¿sin conexión?).</p><button class="btn" onclick="location.reload()">Reintentar</button></div>'; return; }
     if (f) dirHandle = cloudDir(f);
@@ -5841,6 +5866,21 @@ async function cloudStart(){
   if (!f){ render(); return; }
   dirOk = true; render();
   await loadDataFile(); render(); await syncFolder(false);
+  photosFromFolder(f.id);
+}
+// fotos de las cuentas que comparten la carpeta: se asocian a cada persona por el nombre (sin pisar la que cada uno guardó al entrar)
+async function photosFromFolder(id){
+  try {
+    const r = await gapi(`/files/${id}/permissions?fields=permissions(type,emailAddress,displayName,photoLink)&supportsAllDrives=true`);
+    let changed = false; if (!S.photos) S.photos = {};
+    for (const x of r.permissions || []){
+      if (x.type !== 'user' || !x.photoLink) continue;
+      const n = normTxt(x.displayName || ''), m = (x.emailAddress || '').toLowerCase();
+      const p = S.people.find(p => [p.name, ...(p.aliases || [])].some(a => { const k = normTxt(a).split(' ')[0]; return k && (n.split(' ')[0] === k || m.startsWith(k)); }));
+      if (p && !S.photos[p.id] && x.photoLink !== S.photos[p.id]){ S.photos[p.id] = x.photoLink; changed = true; }
+    }
+    if (changed){ save(); render(); }
+  } catch(_){}
 }
 // cuando vence el permiso con la app abierta: al volver a la pestaña se renueva solo
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ONLINE && dirHandle?.cloud && !cloudValid()) cloudRenew(); });
@@ -5924,7 +5964,7 @@ function toUnits(s){
   }
   for (const [o, list] of Object.entries(byOrigin)) put('expG', o, list);
   (s.groups || []).forEach(g => put('groups', g.origin, g));
-  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed', 'presuLog', 'recur'])
+  for (const sec of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'fixed', 'presuLog', 'recur', 'photos'])
     for (const [k, v] of Object.entries(s[sec] || {})) put(sec, k, v);
   // plan mensual: cada fijo, apartado y meta por separado (así dos cambios a la vez no se pisan)
   for (const [p, pr] of Object.entries(s.presu || {})) for (const f of ['fixed', 'funds', 'goals']) for (const [id, v] of Object.entries(pr?.[f] || {})) put('presu', p + '\u0002' + f + '\u0002' + id, v);
@@ -5950,7 +5990,7 @@ function toUnits(s){
 }
 function fromUnits(u, orderFrom){
   const s = DEFAULT_STATE();
-  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed', 'presu', 'presuLog', 'recur']) s[k] = {};
+  for (const k of ['overrides', 'catMap', 'beca', 'imports', 'seenFiles', 'trips', 'tripCities', 'tripColors', 'rates', 'reviewIgnored', 'plans', 'budgets', 'fixed', 'presu', 'presuLog', 'recur', 'photos']) s[k] = {};
   s.expenses = []; const groups = [], planH = {}, planE = {}, planO = {};
   for (const [key, json] of Object.entries(u)){
     const [sec, k] = key.split('\u0001'), v = JSON.parse(json);
@@ -6282,6 +6322,7 @@ function renderFileStatus(){
     const b = document.createElement('button');
     b.className = 'acct-btn'; b.id = 'acctBtn'; b.title = who ? `Cuenta: ${who}` : 'Cuenta';
     b.textContent = (who.trim()[0] || '👤').toUpperCase();
+    if (cloudPhoto){ const im = document.createElement('img'); im.src = cloudPhoto; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.onerror = () => im.remove(); b.appendChild(im); }
     b.onclick = ev => { ev.stopPropagation(); toggleAcctMenu(); };
     el.appendChild(b);
   }
@@ -6316,7 +6357,7 @@ function toggleAcctMenu(){
   if (m){ m.remove(); return; }
   m = document.createElement('div'); m.id = 'acctMenu'; m.className = 'acct-menu';
   const name = cloudUser || '', mail = cloudTok?.email || '';
-  m.innerHTML = `<div class="acct-who">${name ? `<b>${esc(name)}</b>` : ''}${mail ? `<div class="small muted">${esc(mail)}</div>` : ''}${!name && !mail ? '<span class="muted">Sesión vencida</span>' : ''}
+  m.innerHTML = `<div class="acct-who">${cloudPhoto ? `<img class="acct-pic" src="${esc(cloudPhoto)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${name ? `<b>${esc(name)}</b>` : ''}${mail ? `<div class="small muted">${esc(mail)}</div>` : ''}${!name && !mail ? '<span class="muted">Sesión vencida</span>' : ''}
       ${dirHandle ? `<div class="small muted" style="margin-top:4px">${dirHandle.cloud ? '☁️' : '📁'} Carpeta: ${esc(dirHandle.name)}</div>` : ''}<div class="small muted" style="margin-top:4px">Versión de la app: ${APP_VERSION}</div></div>
     ${cloudValid() && dirHandle?.cloud ? '<button data-a="share">👥 Quién ve este hogar · Invitar</button>' : ''}
     ${cloudValid() ? '<button data-a="folder">📁 Abrir otro hogar</button><button data-a="new">🏠 Crear un hogar nuevo</button>' : '<button data-a="login">🔑 Entrar con Google</button>'}
