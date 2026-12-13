@@ -506,6 +506,8 @@ svg text.tot.over{fill:var(--neg)}
   table.exp td.c-sh{order:7;font-size:12px;text-align:left}
   table.exp td.c-sh::before{content:attr(data-label) ": ";color:var(--muted)}
   table.exp .c-edit .icon{font-size:17px;padding:4px 8px}
+  .exp-wrap{display:none}
+  .xcards{display:flex}
 }/* celular: detalle del mes debajo del gráfico de gasto */
 #spendDetail:empty{display:none}
 #spendDetail{margin-top:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -565,6 +567,10 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .acct-menu button{background:none;border:0;text-align:left;padding:10px;font:inherit;color:var(--text);border-radius:8px;cursor:pointer}
 .acct-menu button:hover{background:var(--accent-soft)}
 .acct-menu .danger-txt{color:var(--neg)}
+.acct-theme{padding:8px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:4px 0}
+.theme-pick{display:flex;gap:4px;margin-top:6px;background:var(--bg);border-radius:9px;padding:3px}
+.acct-menu .theme-pick button,.theme-pick button{flex:1;padding:6px 4px;font-size:13px;text-align:center;border-radius:7px;border:0;background:none;color:var(--muted);font-family:inherit;cursor:pointer;white-space:nowrap}
+.acct-menu .theme-pick button.on,.theme-pick button.on{background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .so-g{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
 .so-g input{margin-top:3px}
 @media (max-width:700px){ .acct-menu{top:48px;right:8px} }/* mapa de viajes hechos: ícono del medio en cada tramo */
@@ -593,7 +599,31 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
   .bal-cards::-webkit-scrollbar{display:none}
   .bal-card{flex:0 0 46%;scroll-snap-align:start}
 }
+.xcards{display:none;flex-direction:column}
+.xc{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:11px 2px;font:inherit;color:var(--text);text-align:left;cursor:pointer}
+.xc:first-child{border-top:0}
+.xc:active{background:var(--accent-soft)}
+.xc.off{opacity:.5}
+.xc-av{width:32px;height:32px;border-radius:50%;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.xc-m{display:flex;flex-direction:column;min-width:0;gap:1px}
+.xc-t{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xc-w{font-size:13px}
+.xc-s{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xc-r{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xc-r b{font-size:15px}
+.xc-my{font-size:12px;color:var(--muted)}
+.bal-acts{display:flex;gap:14px}
+@media (max-width:700px){ .xcards{display:flex} }
+.bal-closed{margin-bottom:12px}
+.bal-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.bal-toggle span{color:var(--accent)}
 .qe{width:400px;max-width:100%}
+.qe-sw{font-size:12px;color:var(--muted);background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:6px 0 4px}
+.qe input:not([type=radio]):disabled,.qe select:disabled{opacity:.7;cursor:default}
+.qe .segc input:disabled + span{cursor:default}
+.qe-swcat{margin-top:3px}
+.qe .qe-amt :disabled{opacity:.85}
+.qe-excl{margin-top:8px}
 .qe h3{margin-bottom:4px}
 .qe [hidden]{display:none!important}
 .home-cust{margin-left:auto}
@@ -681,7 +711,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.13c';
+const APP_VERSION = '2026.12.13d';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -739,7 +769,8 @@ let view = 'resumen';
 const ME_KEY = 'finanzas4b205.me';
 // año elegido en el Resumen: preferencia de este navegador, nunca va al archivo compartido
 const YEAR_KEY = 'finanzas4b205.resumenYear';
-const ui = { person: (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch(e){ return ''; } })(), year: (() => { try { return localStorage.getItem(YEAR_KEY) || 'all'; } catch(e){ return 'all'; } })(), budgetWin: 12, budgetMethod: 'p90', trip: { from:'', to:'', origin:'', stop:'', person:'ALL' }, plan: { id:'', tab:'resumen' }, filters: { month:'', origin:'', simp:'', q:'', person:'', onlyIssues:false, showExcluded:false } };
+const ui = { person: (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch(e){ return ''; } })(), year: (() => { try { return localStorage.getItem(YEAR_KEY) || 'all'; } catch(e){ return 'all'; } })(), budgetWin: 12, budgetMethod: 'p90', trip: { from:'', to:'', origin:'', stop:'', person:'ALL' }, plan: { id:'', tab:'resumen' }, filters: { month:'', origin:'', simp:'', q:'', from:'', person:'', onlyIssues:false, showExcluded:false } };
+ui.balHidden = (() => { try { return localStorage.getItem('finanzas4b205.verSaldos') === '0'; } catch(_){ return false; } })();
 
 function load(){
   try {
@@ -1207,21 +1238,25 @@ function renderInner(){
 /* navegación: cada cambio de pestaña queda en el historial del navegador, así el botón Atrás (o el gesto del celular)
    vuelve a la pestaña anterior. drillFrom = de dónde se vino cuando se abre Gastos con filtros desde un gráfico o tabla */
 const VIEW_NAMES = { resumen: 'Resumen', beca: 'Beca y saldo', presupuesto: 'Presupuesto', viajes: 'Viajes', planificar: 'Viajes', gastos: 'Gastos', revisar: 'Para revisar', importar: 'Importar', config: 'Configuración' };
+const BAL_KEY = 'finanzas4b205.verSaldos';
+const balPrefHidden = () => { try { return localStorage.getItem(BAL_KEY) === '0'; } catch(_){ return false; } };
+// saldos en Gastos: si se viene desde un cuadro o gráfico (buscando gastos puntuales), ocultos salvo que se pida verlos
+const balHiddenFor = d => d ? !d.bal : balPrefHidden();
 function go(v, { drillFrom = null } = {}){
   try { history.replaceState({ ...(history.state || {}), view, scroll: scrollY }, ''); } catch(e){}
-  view = v; ui.drillFrom = drillFrom; hideTip(); render(); window.scrollTo(0,0);
+  view = v; ui.drillFrom = drillFrom; ui.balHidden = balHiddenFor(drillFrom); hideTip(); render(); window.scrollTo(0,0);
   try { history.pushState({ view: v, drillFrom }, ''); } catch(e){}
 }
 function goBack(){ if (history.state?.drillFrom) history.back(); else go(ui.drillFrom?.view || 'resumen'); }
 // abrir Gastos con filtros (desde un gráfico o una tabla) recordando la pestaña de origen
-function openGastos(f){
-  Object.assign(ui.filters, { month: '', simp: '', origin: '', q: '', person: ui.person === 'ALL' ? '' : ui.person, onlyIssues: false }, f);
-  go('gastos', { drillFrom: { view, label: VIEW_NAMES[view] || 'atrás' } });
+function openGastos(f, { bal = false } = {}){
+  Object.assign(ui.filters, { month: '', simp: '', origin: '', q: '', from: '', person: ui.person === 'ALL' ? '' : ui.person, onlyIssues: false }, f);
+  go('gastos', { drillFrom: { view, label: VIEW_NAMES[view] || 'atrás', bal } });
 }
 try { history.replaceState({ view }, ''); } catch(e){}
 window.addEventListener('popstate', ev => {
   const st = ev.state; if (!st?.view) return;
-  view = st.view; ui.drillFrom = st.drillFrom || null; hideTip();
+  view = st.view; ui.drillFrom = st.drillFrom || null; ui.balHidden = balHiddenFor(ui.drillFrom); hideTip();
   $('#nav').classList.remove('open');
   render(); setTimeout(() => window.scrollTo(0, st.scroll || 0), 0);
 });
@@ -1387,7 +1422,7 @@ function debtCardHtml(g){
   if (!g) return `<div class="kpi"><div class="muted small">Saldo en la casa</div><div class="v">—</div><div class="small muted">Sin grupo de la casa</div></div>`;
   const st = settleSteps(groupBalances(g.origin));
   const c0 = st.length ? debtCls(st[0]) : '';
-  return `<button class="kpi kpi-btn ${c0 ? 'debt-' + c0 : ''}" data-kgo="gastos"><div class="muted small">Saldo en ${esc(g.origin)}</div>
+  return `<button class="kpi kpi-btn ${c0 ? 'debt-' + c0 : ''}" data-kgrp="${esc(g.origin)}"><div class="muted small">Saldo en ${esc(g.origin)}</div>
     ${st.length ? `<div class="v ${c0}">${signed(st[0].amt, c0)}</div><div class="small muted">${esc(personName(st[0].from))} → ${esc(personName(st[0].to))}</div>`
       : '<div class="v pos">✓ Al día</div><div class="small muted">Nadie le debe a nadie</div>'}</button>`;
 }
@@ -1439,7 +1474,7 @@ function renderResumen(main){
   const card = id => {
     if (id === 'casa') return debtCardHtml(houseGroup());
     if (id === 'grupos') return otherDebtsCardHtml();
-    if (id === 'mes') return `<div class="kpi"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div></div>`;
+    if (id === 'mes') return `<button class="kpi kpi-btn" data-kmes="1"><div class="muted small">Este mes (${monthLabel(cur)})</div><div class="v">${eur(totalOf(cur))}</div><div class="small muted">de ${eur(incomeFor(ui.person, cur))} de ingreso</div><div class="small kpi-more">Ver gastos ›</div></button>`;
     if (id === 'pasado') return `<button class="kpi kpi-btn ${ui.lastOpen ? 'open' : ''}" id="kpiLast" aria-expanded="${!!ui.lastOpen}"><div class="muted small">Mes pasado${lastClosed?` (${monthLabel(lastClosed)})`:''}</div><div class="v">${eur(lastClosed?totalOf(lastClosed):0)}</div>
       ${lastClosed?`<div class="small ${saldo.find(r=>r.m===lastClosed).saldo>=0?'pos':'neg'}">saldo ${eur(saldo.find(r=>r.m===lastClosed).saldo)}</div>`:''}<div class="small kpi-more">${ui.lastOpen ? 'Ocultar categorías ▴' : 'Ver por categoría ▾'}</div></button>`;
     if (id === 'promedio') return `<div class="kpi"><div class="muted small">Promedio mensual (meses cerrados)</div><div class="v">${eur(avg)}</div></div>`;
@@ -1452,12 +1487,12 @@ function renderResumen(main){
         <div class="small ${pend.length ? 'muted' : 'pos'}">${pend.length ? `falta${pend.length === 1 ? '' : 'n'} pagar ${pend.length}` : `todo pagado · ${eur(F.paid)}`}</div></button>`; }
     if (id === 'semana'){ const from = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), to = todayISO();
       const v = allEnriched().filter(e => !e.excluded && e.date >= from && e.date <= to).reduce((a, e) => a + share(e), 0);
-      return `<div class="kpi"><div class="muted small">Últimos 7 días</div><div class="v">${eur(v)}</div><div class="small muted">promedio ${eur(v / 7)} por día</div></div>`; }
+      return `<button class="kpi kpi-btn" data-kweek="${from}"><div class="muted small">Últimos 7 días</div><div class="v">${eur(v)}</div><div class="small muted">promedio ${eur(v / 7)} por día</div><div class="small kpi-more">Ver gastos ›</div></button>`; }
     if (id === 'topcat'){ const c = cats.map(c => [c, mat[cur]?.[c] || 0]).sort((a, b) => b[1] - a[1])[0];
-      return c && c[1] ? `<button class="kpi kpi-btn" data-kcat="${esc(c[0])}"><div class="muted small">Lo que más se gastó este mes</div><div class="v">${eur(c[1])}</div><div class="small muted">${esc(c[0])}</div></button>`
+      return c && c[1] ? `<button class="kpi kpi-btn" data-kcat="${esc(c[0])}"><div class="muted small">Lo que más se gastó este mes</div><div class="v">${eur(c[1])}</div><div class="small muted">${esc(c[0])}</div><div class="small kpi-more">Ver gastos ›</div></button>`
         : `<div class="kpi"><div class="muted small">Lo que más se gastó este mes</div><div class="v">—</div></div>`; }
     if (id === 'prox'){ const r = Object.values(S.recur || {}).filter(r => !r.stopped).map(r => ({ r, d: nextDate(r.last, r.freq, r.day) })).sort((a, b) => a.d.localeCompare(b.d))[0];
-      return r ? `<div class="kpi"><div class="muted small">Próximo gasto programado</div><div class="v">${eur(r.r.cost / rate(r.r.cur))}</div><div class="small muted">${esc(r.r.desc)} · ${fmtDay(r.d)}</div></div>`
+      return r ? `<button class="kpi kpi-btn" data-krec="1"><div class="muted small">Próximo gasto programado</div><div class="v">${eur(r.r.cost / rate(r.r.cur))}</div><div class="small muted">${esc(r.r.desc)} · ${fmtDay(r.d)}</div><div class="small kpi-more">Ver programados ›</div></button>`
         : `<div class="kpi"><div class="muted small">Próximo gasto programado</div><div class="v">—</div><div class="small muted">Nada programado</div></div>`; }
     return '';
   };
@@ -1514,7 +1549,11 @@ function renderResumen(main){
   $('#selPerson').onchange = e => { ui.person = e.target.value; render(); };
   $('#kpiLast') && ($('#kpiLast').onclick = () => { ui.lastOpen = !ui.lastOpen; render(); });
   $('#homeCust').onclick = homeDialog;
-  main.querySelectorAll('[data-kgo]').forEach(b => b.onclick = () => go(b.dataset.kgo));
+  main.querySelectorAll('[data-kgo]').forEach(b => b.onclick = () => openGastos({ person: '' }, { bal: true }));
+  main.querySelectorAll('[data-kgrp]').forEach(b => b.onclick = () => openGastos({ origin: b.dataset.kgrp, person: '' }, { bal: true }));
+  main.querySelectorAll('[data-kmes]').forEach(b => b.onclick = () => openGastos({ month: cur }));
+  main.querySelectorAll('[data-kweek]').forEach(b => b.onclick = () => openGastos({ from: b.dataset.kweek }));
+  main.querySelectorAll('[data-krec]').forEach(b => b.onclick = () => recurDialog());
   main.querySelectorAll('[data-kfix]').forEach(b => b.onclick = () => openFixedDialog());
   main.querySelectorAll('[data-kcat]').forEach(b => b.onclick = () => openGastos({ month: cur, simp: b.dataset.kcat }));
   $('#fixedOpen') && ($('#fixedOpen').onclick = () => openFixedDialog());
@@ -2722,7 +2761,7 @@ const TILE_PROVIDERS = [
 let tileProvider = 0;
 function addBaseTiles(L, map){
   const p = TILE_PROVIDERS[tileProvider];
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches && p.dark;
+  const dark = isDarkNow() && p.dark;
   const layer = L.tileLayer(dark ? p.dark : p.url, p.opts).addTo(map);
   const lab = p.labels ? L.tileLayer(dark ? p.darkLabels : p.labels, { ...p.opts, attribution: '', zIndex: 2 }).addTo(map) : null;
   let errors = 0, loaded = 0;
@@ -3182,6 +3221,35 @@ const DAILY = [
   { id: 'transporte', label: 'Transporte local', help: 'metro, bus urbano, taxi', cats: ['Bus/train', 'Taxi'] },
 ];
 const uid = () => Math.random().toString(36).slice(2, 10);
+/* tema: claro, oscuro o automático (como el sistema). Se guarda solo en este navegador.
+   Las reglas @media (prefers-color-scheme: dark) se fuerzan prendidas o apagadas. */
+const THEME_KEY = 'finanzas4b205.tema';
+const themePref = () => { try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'auto'; } catch(_){ return 'auto'; } };
+const isDarkNow = () => themePref() === 'dark' || (themePref() === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+const themeOrig = new Map();
+function applyTheme(){
+  const t = themePref();
+  for (const sh of document.styleSheets){
+    let rules; try { rules = sh.cssRules; } catch(_){ continue; }
+    for (const r of rules){
+      if (!r.media) continue;
+      if (!themeOrig.has(r)) themeOrig.set(r, r.media.mediaText);
+      const o = themeOrig.get(r);
+      if (!/prefers-color-scheme:\s*dark/.test(o)) continue;
+      r.media.mediaText = t === 'auto' ? o : t === 'dark' ? 'all' : 'not all';
+    }
+  }
+  document.documentElement.style.colorScheme = t === 'auto' ? 'light dark' : t;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', isDarkNow() ? '#1c2028' : '#2f6fde');
+}
+function setTheme(t){ try { if (t === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch(_){} applyTheme(); }
+const THEMES = [['light', '☀️ Claro'], ['dark', '🌙 Oscuro'], ['auto', '🖥️ Auto']];
+const themePicker = () => `<div class="theme-pick" role="group" aria-label="Tema">${THEMES.map(([v, l]) => `<button type="button" data-theme="${v}" class="${themePref() === v ? 'on' : ''}" aria-pressed="${themePref() === v}">${l}</button>`).join('')}</div>`;
+function bindThemePicker(box, after){
+  box.querySelectorAll('[data-theme]').forEach(b => b.onclick = ev => { ev.stopPropagation(); setTheme(b.dataset.theme);
+    box.querySelectorAll('[data-theme]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); after && after(); });
+}
+applyTheme();
 const planList = () => Object.values(S.plans || {}).sort((a, b) => (b.from || '').localeCompare(a.from || ''));
 const nightsOf = c => c.from && c.to ? Math.max(0, daysBetween(c.from, c.to) - 1) : 0;
 // días de cada ciudad para el presupuesto diario: las noches, y la última ciudad suma el día de vuelta
@@ -4218,16 +4286,16 @@ function renderGastos(main){
   const origins = [...new Set(all.map(e => e.origin))].sort();
   const q = F.q.trim().toLowerCase();
   const list = all.filter(e =>
-    (!F.month || monthOf(e.date) === F.month) && (!F.origin || e.origin === F.origin) && (!F.simp || (F.simp === TRIP_FOOD ? isTripFood(e) : e.simp === F.simp)) &&
+    (!F.month || monthOf(e.date) === F.month) && (!F.from || e.date >= F.from) && (!F.origin || e.origin === F.origin) && (!F.simp || (F.simp === TRIP_FOOD ? isTripFood(e) : e.simp === F.simp)) &&
     (!q || e.desc.toLowerCase().includes(q) || e.cat.toLowerCase().includes(q)) &&
     (!F.person || e.sharesEUR[F.person]) && (!F.onlyIssues || e.issue) && (F.showExcluded || !e.excluded));
   const sum = pid => list.filter(e=>!e.excluded).reduce((a,e)=>a+e.sharesEUR[pid],0);
   const issues = all.filter(e => e.issue).length;
   const LIMIT = 500;
-  const fDesc = [F.month && monthLabel(F.month), F.simp, F.origin, F.person && S.people.find(p => p.id === F.person)?.name].filter(Boolean).join(' · ');
+  const fDesc = [F.month && monthLabel(F.month), F.from && 'Desde el ' + fmtDay(F.from), F.simp, F.origin, F.person && S.people.find(p => p.id === F.person)?.name].filter(Boolean).join(' · ');
   main.innerHTML = `
   ${ui.drillFrom ? `<div class="back-bar"><button class="btn sec" id="goBack">← Volver a ${esc(ui.drillFrom.label)}</button>${fDesc ? `<span class="muted small">${esc(fDesc)}</span>` : ''}</div>` : ''}
-  ${balancesPanel()}
+  ${balancesPanel(ui.balHidden)}
   ${issues?`<div class="banner">⚠️ Hay ${issues} gasto(s) que no quedaron asignados a nadie (saldo 0 y la descripción no nombra a ninguno). <a href="#" id="seeIssues">Ver y corregir</a></div>`:''}
   <div class="panel">
   <div class="toolbar">
@@ -4245,27 +4313,28 @@ function renderGastos(main){
       <label class="check"><input type="checkbox" id="fExcl" ${F.showExcluded?'checked':''}> Mostrar pagos y descartados</label>
       <label class="check"><input type="checkbox" id="fIssues" ${F.onlyIssues?'checked':''}> Solo sin asignar</label>
       ${Object.values(S.recur || {}).some(r => !r.stopped) ? `<button class="bal-link" id="seeRecur">🔁 Programados (${Object.values(S.recur).filter(r => !r.stopped).length})</button>` : ''}
-      ${F.q||F.month||F.origin||F.simp||F.person||F.onlyIssues||F.showExcluded ? '<button class="btn sec small-btn" id="clearF">✕ Limpiar filtros</button>' : ''}
+      ${F.q||F.month||F.from||F.origin||F.simp||F.person||F.onlyIssues||F.showExcluded ? '<button class="btn sec small-btn" id="clearF">✕ Limpiar filtros</button>' : ''}
     </div>
     <div class="muted small">${list.length} gastos · ${S.people.map(p=>`${esc(p.name)}: <b>${eur(sum(p.id))}</b>`).join(' · ')}${list.length>LIMIT?` · mostrando los primeros ${LIMIT}`:''}</div>
   </div>
   <div class="table-wrap exp-wrap"><table class="exp">
-  <thead><tr><th>Fecha</th><th>Descripción <span style="font-weight:400">· cat. Splitwise</span></th><th>Categoría</th><th>Origen</th><th class="num">Monto</th>${S.people.map(p=>`<th class="num">${esc(p.name)}</th>`).join('')}<th></th></tr></thead>
+  <thead><tr><th>Fecha</th><th>Descripción <span style="font-weight:400">· quién pagó</span></th><th>Categoría</th><th>Origen</th><th class="num">Monto</th>${S.people.map(p=>`<th class="num">${esc(p.name)}</th>`).join('')}<th></th></tr></thead>
   <tbody>${list.slice(0,LIMIT).map(e => `<tr style="${e.excluded?'opacity:.5':''}">
     <td class="c-date">${e.date}</td>
-    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${expFrom(e)?' <span class="tag" title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>':''}${e.manual && e.origin !== PERSONAL && e.paidBy ? `<span class="orig">${e.kind === 'pago' ? 'pago entre ustedes' : `pagó ${esc(personName(e.paidBy))}`}</span>` : e.cat?`<span class="orig">${esc(e.cat)}</span>`:''}</td>
-    <td class="c-cat"><select data-id="${esc(e.id)}" class="simpSel">${S.simpCats.map(c=>`<option ${e.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select>${S.overrides[e.id]?.simp?' <span class="tag" title="Categoría cambiada a mano">✎</span>':''}</td>
+    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${expFrom(e)?' <span class="tag" title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>':''}<span class="orig">${esc(expWhoLine(e))}</span></td>
+    <td class="c-cat"><select data-id="${esc(e.id)}" class="simpSel">${S.simpCats.map(c=>`<option ${e.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select></td>
     <td class="muted c-orig">${esc(originLabel(e.origin))}</td>
     <td class="num c-amt">${e.cur==='EUR'?eur(e.cost):`${e.cost.toLocaleString('es-ES')} ${esc(e.cur)} <span class="muted small">(${eur(e.costEUR)})</span>`}</td>
-    ${S.people.map(p=>`<td class="num c-sh" data-label="${esc(p.name)}">${eur0(e.sharesEUR[p.id])}${S.overrides[e.id]?.shares?' ✎':''}</td>`).join('')}
+    ${S.people.map(p=>`<td class="num c-sh" data-label="${esc(p.name)}">${eur0(e.sharesEUR[p.id])}</td>`).join('')}
     <td class="c-edit"><button class="icon" data-edit="${esc(e.id)}" title="Editar">✎</button></td>
-  </tr>`).join('')}</tbody></table></div></div>`;
+  </tr>`).join('')}</tbody></table></div>
+  <div class="xcards">${list.slice(0,LIMIT).map(expCardHtml).join('')}</div></div>`;
   const bind = (id, key, ev='onchange', val = el => el.value) => { $(id)[ev] = e => { F[key] = val(e.target); render(); }; };
   bind('#fMonth','month'); bind('#fOrigin','origin'); bind('#fSimp','simp'); bind('#fPerson','person');
   bind('#fExcl','showExcluded','onchange', el=>el.checked); bind('#fIssues','onlyIssues','onchange', el=>el.checked);
   let qt; $('#fQ').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { F.q = e.target.value; render(); const i=$('#fQ'); i.focus(); i.setSelectionRange(i.value.length,i.value.length); }, 250); };
-  $('#clearF') && ($('#clearF').onclick = () => { Object.assign(F, { month:'', origin:'', simp:'', q:'', person:'', onlyIssues:false, showExcluded:false }); render(); });
-  $('#seeIssues') && ($('#seeIssues').onclick = ev => { ev.preventDefault(); Object.assign(F, { month:'', origin:'', simp:'', q:'', person:'', onlyIssues:true }); render(); });
+  $('#clearF') && ($('#clearF').onclick = () => { Object.assign(F, { month:'', from:'', origin:'', simp:'', q:'', person:'', onlyIssues:false, showExcluded:false }); render(); });
+  $('#seeIssues') && ($('#seeIssues').onclick = ev => { ev.preventDefault(); Object.assign(F, { month:'', from:'', origin:'', simp:'', q:'', person:'', onlyIssues:true }); render(); });
   $('#addManual').onclick = () => editAppExpense(null);
   bindBalances(main);
   $('#seeRecur') && ($('#seeRecur').onclick = recurDialog);
@@ -4279,6 +4348,46 @@ function renderGastos(main){
     setOverride(e.id, ov); save(); render();
   });
   main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editExpense(b.dataset.edit));
+}
+// quién pagó un gasto: en los de la app está guardado; en los de Splitwise, el que tiene saldo a favor
+function expPayer(e){
+  if (e.manual) return e.origin === PERSONAL ? '' : e.paidBy || '';
+  const r = Object.entries(e.raw || {}).filter(([, v]) => v > 0.004).sort((a, b) => b[1] - a[1])[0];
+  return r ? r[0] : '';
+}
+// de una sola persona: gasto personal o que en el grupo quedó todo a cargo de quien lo pagó
+function expOwner(e){
+  const w = S.people.filter(p => (e.sharesEUR?.[p.id] || 0) > 0.004);
+  return w.length === 1 && (e.origin === PERSONAL || !expPayer(e) || expPayer(e) === w[0].id) ? w[0].id : '';
+}
+function expWhoLine(e){
+  const me = viewerId(), nm = id => id === me ? 'vos' : personName(id);
+  if (e.kind === 'pago' || S.excludedCats.includes(e.simp) && e.simp === 'Pagos') return 'Pago entre ustedes';
+  const own = expOwner(e), pay = expPayer(e);
+  if (own) return own === me ? 'Solo tuyo' : 'Solo de ' + personName(own);
+  if (!pay) return e.cat ? 'Splitwise: ' + e.cat : '';
+  const parts = S.people.filter(p => (e.sharesEUR[p.id] || 0) > 0.004);
+  const half = parts.length === S.people.length && S.people.every(p => Math.abs(e.sharesEUR[p.id] - e.costEUR / S.people.length) < 0.02);
+  const all1 = parts.length === 1 ? parts[0].id : '';
+  return (pay === me ? 'Pagaste vos' : 'Pagó ' + personName(pay)) + ' · ' + (half ? 'a medias' : all1 ? 'todo de ' + nm(all1) : 'reparto propio');
+}
+const PCOLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s7)'];
+const personColor = id => PCOLORS[Math.max(0, S.people.findIndex(p => p.id === id)) % PCOLORS.length];
+// celular: cada gasto como tarjeta. Círculo = quién pagó; a la derecha el total y la parte de quien mira
+function expCardHtml(e){
+  const pay = expPayer(e), own = expOwner(e), who = pay || own;
+  const me = ui.filters.person || viewerId();
+  const mine = me ? e.sharesEUR[me] || 0 : null;
+  const g = groupOf(e.origin);
+  const amt = e.cur === 'EUR' ? eur(e.cost) : `${e.cost.toLocaleString('es-ES')} ${esc(e.cur)}`;
+  const tags = `${e.issue ? ' <span class="tag warn">sin asignar</span>' : ''}${e.recur ? ' <span title="Gasto programado">🔁</span>' : ''}${expFrom(e) ? ' <span title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>' : ''}`;
+  return `<button class="xc ${e.excluded ? 'off' : ''}" data-edit="${esc(e.id)}">
+    <span class="xc-av" style="background:${who ? personColor(who) : 'var(--muted)'}" title="${who ? 'Pagó ' + esc(personName(who)) : ''}">${who ? esc(personName(who)[0]) : '·'}</span>
+    <span class="xc-m"><span class="xc-t">${esc(e.desc)}${tags}</span>
+      <span class="xc-w">${esc(expWhoLine(e))}</span>
+      <span class="xc-s">${fmtDay(e.date)} · ${e.origin === PERSONAL ? '👤 Personal' : (g?.trip ? '✈️ ' : '🏠 ') + esc(e.origin.replace(/^Viaje - /, ''))} · ${esc(e.simp)}</span></span>
+    <span class="xc-r"><b>${amt}</b>${me && !own && mine !== e.costEUR ? `<span class="xc-my">${me === viewerId() ? 'tu parte' : esc(personName(me))} ${eur(mine)}</span>` : ''}</span>
+  </button>`;
 }
 function setOverride(id, ov){ if (Object.keys(ov).length) S.overrides[id] = ov; else delete S.overrides[id]; }
 
@@ -4370,13 +4479,14 @@ function newGroupDialog(after){
     after && after(g);
   });
 }
-function balancesPanel(){
+function balancesPanel(hidden){
   if (S.people.length < 2) return '';
+  if (hidden) return `<section class="bal bal-closed"><button class="bal-toggle" id="balToggle" aria-expanded="false">👥 Saldos entre ustedes <span>Mostrar ▾</span></button></section>`;
   const rows = activeGroups().map(g => ({ g, steps: settleSteps(groupBalances(g.origin)) }));
   const open = rows.filter(r => r.steps.length), ok = rows.filter(r => !r.steps.length);
   return `<section class="bal">
     <div class="bal-top"><span class="bal-title" title="Suma lo importado de Splitwise y lo cargado acá">Saldos entre ustedes</span>
-      <button class="bal-link" id="newGroup">+ Grupo</button></div>
+      <span class="bal-acts"><button class="bal-link" id="newGroup">+ Grupo</button>${view === 'gastos' ? '<button class="bal-link bal-hide" id="balToggle" aria-expanded="true">Ocultar ▴</button>' : ''}</span></div>
     <div class="bal-cards">
       ${open.map(({ g, steps }) => `<div class="bal-card ${debtCls(steps[0]) ? 'debt-' + debtCls(steps[0]) : ''}">
         <div class="bal-g">${g.trip ? '✈️' : '🏠'} ${esc(g.origin)}</div>
@@ -4389,6 +4499,8 @@ function balancesPanel(){
   </section>`;
 }
 function bindBalances(main){
+  main.querySelector('#balToggle') && (main.querySelector('#balToggle').onclick = () => {
+    ui.balHidden = !ui.balHidden; try { localStorage.setItem(BAL_KEY, ui.balHidden ? '0' : '1'); } catch(_){} render(); });
   main.querySelector('#newGroup') && (main.querySelector('#newGroup').onclick = () => newGroupDialog());
   main.querySelectorAll('[data-settle]').forEach(b => b.onclick = () => settleDialog(b.dataset.settle));
 }
@@ -4571,6 +4683,10 @@ function editAppExpense(id){
   if (!e) return;
   if (e.kind === 'pago') return editPayment(e);
   const en = isNew ? null : enrich(e);
+  // gasto importado de Splitwise: misma pantalla; lo que viene de allá se ve pero no se cambia acá
+  const sw = !isNew && !e.manual, ov = S.overrides[e.id] || {};
+  const dis = sw ? ' disabled' : '';
+  const sh0 = sw ? en.shares : (e.shares || {});
   // en la lista: la casa y los viajes en curso; los viajes viejos aparecen con "Más grupos…"
   const recent = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   const quick = g => !g.closed && (!g.trip ? lastActivity(g.origin) >= recent(180) || g.app
@@ -4583,56 +4699,60 @@ function editAppExpense(id){
   const owner0 = e.origin === PERSONAL ? (Object.keys(e.shares || {}).find(k => e.shares[k] > 0) || e.paidBy || me) : me;
   const two = S.people.length === 2;
   const otherOf = pid => S.people.find(p => p.id !== pid)?.id;
-  const payer0 = e.paidBy || me;
-  let split0 = e.split || (S.people.length > 1 && S.people.every(p => r2(e.shares?.[p.id] || 0) === r2(e.cost / S.people.length)) ? 'half' : 'exact');
-  const allWho = Object.keys(e.shares || {}).find(k => e.shares[k] > 0);
+  const payer0 = sw ? (expPayer(e) || Object.keys(sh0).find(k => sh0[k] > 0) || me) : (e.paidBy || me);
+  const allWho = Object.keys(sh0).find(k => sh0[k] > 0);
+  let split0 = (sw ? '' : e.split) || (S.people.length > 1 && S.people.every(p => Math.abs((sh0[p.id] || 0) - e.cost / S.people.length) < 0.011) ? 'half'
+    : sw && Object.keys(sh0).filter(k => sh0[k] > 0).length === 1 && Math.abs(sh0[allWho] - e.cost) < 0.011 ? 'all' : 'exact');
   if (split0 === 'all') split0 = two && allWho === otherOf(payer0) ? 'other' : two ? 'exact' : 'all:' + allWho;
   // selector de ancho completo, todas las opciones del mismo tamaño
-  const pills = (name, opts, val) => `<div class="segc">${opts.map(([v, l, id]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${v === val ? 'checked' : ''}><span${id ? ` id="${id}"` : ''}>${esc(l)}</span></label>`).join('')}</div>`;
+  const pills = (name, opts, val, d = '') => `<div class="segc">${opts.map(([v, l, id]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${v === val ? 'checked' : ''}${d}><span${id ? ` id="${id}"` : ''}>${esc(l)}</span></label>`).join('')}</div>`;
   const splitOpts = two ? [['half', 'A medias'], ['other', 'Todo de ' + personName(otherOf(payer0)), 'qeOther'], ['exact', 'Otro reparto']]
                         : [['half', 'A medias'], ...S.people.map(p => ['all:' + p.id, 'Todo de ' + p.name]), ['exact', 'Otro reparto']];
   const pct0 = e.pct && S.people.every(p => e.pct[p.id] != null);
   const cats = S.simpCats.filter(c => !S.excludedCats.includes(c));
   const simp0 = en ? en.simp : '';
   const rec = e.recur && S.recur?.[e.recur] && !S.recur[e.recur].stopped ? S.recur[e.recur] : null;
-  const envOpts = envChoices(), from0 = e.from ? e.from.pid + '|' + e.from.id : '';
+  const envOpts = envChoices(), fr0 = sw ? ov.from : e.from, from0 = fr0 ? fr0.pid + '|' + fr0.id : '';
   const dlg = $('#dlg');
   dlg.innerHTML = `<form method="dialog" class="qe" autocomplete="off">
     <h3>${isNew ? 'Nuevo gasto' : 'Editar gasto'}</h3>
-    <input class="qe-desc" name="desc" value="${esc(e.desc)}" placeholder="¿Qué fue? Ej. súper, alquiler…" enterkeyhint="next" autocomplete="off" required>
+    ${sw ? '<div class="qe-sw">📥 De Splitwise · qué fue, monto, fecha y quién pagó se cambian allá</div>' : ''}
+    <input class="qe-desc" name="desc" value="${esc(e.desc)}" placeholder="¿Qué fue? Ej. súper, alquiler…" enterkeyhint="next" autocomplete="off" required${dis}>
     <div class="qe-sugs"></div>
-    <div class="qe-amt"><input type="number" step="0.01" min="0" name="cost" value="${e.cost || ''}" placeholder="0,00" inputmode="decimal" required>
-      <select name="cur">${Object.keys(S.rates).map(c => `<option ${e.cur === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
-    <div class="field"><label>Grupo</label><select name="grp">
+    <div class="qe-amt"><input type="number" step="0.01" min="0" name="cost" value="${e.cost || ''}" placeholder="0,00" inputmode="decimal" required${dis}>
+      <select name="cur"${dis}>${Object.keys(S.rates).map(c => `<option ${e.cur === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Grupo</label><select name="grp"${dis}>
+      ${sw ? `<option value="${esc(e.origin)}" selected>${groupOf(e.origin)?.trip ? '✈️' : '🏠'} ${esc(e.origin)}</option>` : `
       <option value="${PERSONAL}" ${e.origin === PERSONAL ? 'selected' : ''}>👤 Personal (no se comparte)</option>
       ${groups.map(grpOpt).join('')}
       ${moreGroups.length ? `<option value="__more">Más grupos…</option>` : ''}
-      <option value="__new">＋ Nuevo grupo…</option></select></div>
+      <option value="__new">＋ Nuevo grupo…</option>`}</select></div>
     <div class="qe-new" hidden>
       <div class="field"><label>Nombre del grupo nuevo</label><input name="gname" placeholder="Ej. Viaje Róterdam"></div>
       <label class="check"><input type="checkbox" name="gtrip" checked> Es un viaje</label></div>
     <div class="qe-personal">${S.people.length > 1 ? `<div class="field"><label>¿De quién?</label>${pills('owner', S.people.map(p => [p.id, p.name]), owner0)}</div>` : ''}</div>
     <div class="qe-shared">
-      <div class="field"><label>Pagó</label>${pills('paidBy', S.people.map(p => [p.id, p.name]), payer0)}</div>
+      <div class="field"><label>Pagó</label>${pills('paidBy', S.people.map(p => [p.id, p.name]), payer0, dis)}</div>
       <div class="field"><label>Se divide</label>${pills('split', splitOpts, split0)}</div>
       <div class="qe-exact" hidden>
         <div class="qe-unit">${pills('unit', [['eur', 'En €'], ['pct', 'En %']], pct0 ? 'pct' : 'eur')}</div>
         <div class="qe-parts">${S.people.map(p => `<label class="qe-part"><span class="qe-pn">${esc(p.name)}</span>
-          <span class="qe-pin"><input type="number" step="0.01" min="0" name="sh_${p.id}" value="${pct0 ? e.pct[p.id] : (e.split === 'exact' ? (e.shares?.[p.id] ?? '') : '')}" inputmode="decimal"><i class="qe-u">${pct0 ? '%' : '€'}</i></span>
+          <span class="qe-pin"><input type="number" step="0.01" min="0" name="sh_${p.id}" value="${pct0 ? e.pct[p.id] : ((sw ? split0 : e.split) === 'exact' ? (sh0[p.id] ?? '') : '')}" inputmode="decimal"><i class="qe-u">${pct0 ? '%' : '€'}</i></span>
           <span class="qe-eq small muted" data-eq="${p.id}"></span></label>`).join('')}</div></div>
       <div class="qe-sum"></div>
     </div>
     <div class="row">
-      <div class="field"><label>Categoría <span class="qe-auto" hidden>✨ automática</span></label><select name="simp"><option value="">Elegí…</option>${cats.map(c => `<option ${simp0 === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-      <div class="field"><label>Fecha</label><input type="date" name="date" value="${e.date}" required></div>
+      <div class="field"><label>Categoría <span class="qe-auto" hidden>✨ automática</span></label><select name="simp"><option value="">Elegí…</option>${(cats.includes(simp0) || !simp0 ? cats : [simp0, ...cats]).map(c => `<option ${simp0 === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>${sw && e.cat ? `<div class="small muted qe-swcat">En Splitwise: ${esc(e.cat)}</div>` : ''}</div>
+      <div class="field"><label>Fecha</label><input type="date" name="date" value="${e.date}" required${dis}></div>
     </div>
-    ${rec ? `<div class="qe-rec">🔁 Se repite ${FREQ_LABEL[rec.freq]} <button class="bal-link" value="stoprec" formnovalidate>Dejar de repetir</button>
+    ${sw ? `<label class="check qe-excl"><input type="checkbox" name="excluded" ${ov.excluded ? 'checked' : ''}> No contar este gasto en los totales</label>` : rec ? `<div class="qe-rec">🔁 Se repite ${FREQ_LABEL[rec.freq]} <button class="bal-link" value="stoprec" formnovalidate>Dejar de repetir</button>
       <label class="check" style="margin-top:4px"><input type="checkbox" name="recAll" checked> Aplicar los cambios también a los próximos</label></div>`
     : `<div class="field"><label>Se repite</label>${pills('freq', [['', 'No'], ['month', 'Cada mes'], ['week', 'Cada semana'], ['year', 'Cada año']], '')}</div>
     <div class="small qe-recwarn" hidden>Ojo: este grupo todavía viene de Splitwise. Si también lo cargan allá, se va a contar dos veces.</div>`}
     ${fromBoxHtml(envOpts, from0)}
     <div class="row" style="margin-top:12px;justify-content:flex-end">
-      ${!isNew ? '<button class="btn danger" value="del" formnovalidate>Borrar</button>' : ''}
+      ${sw ? (S.overrides[e.id] ? '<button class="btn sec" value="reset" formnovalidate title="Deshace los cambios hechos acá">↺ Como en Splitwise</button>' : '')
+        : !isNew ? '<button class="btn danger" value="del" formnovalidate>Borrar</button>' : ''}
       <button class="btn sec" value="cancel" formnovalidate>Cancelar</button>
       <button class="btn" value="ok" id="qeSave">Guardar</button>
     </div></form>`;
@@ -4758,6 +4878,18 @@ function editAppExpense(id){
   setTimeout(() => { if (isNew) f.desc.focus(); }, 30);
   whenClosed(dlg, act => {
     if (act === 'del'){ if (!confirm(rec ? '¿Borrar este gasto? (los próximos se siguen cargando)' : '¿Borrar este gasto?')) return; S.expenses = S.expenses.filter(x => x.id !== e.id); delete S.overrides[e.id]; save(); render(); return; }
+    if (act === 'reset'){ delete S.overrides[e.id]; save(); render(); toast('Volvió a quedar como en Splitwise'); return; }
+    if (act === 'ok' && sw){
+      const fd = new FormData(f), o = {};
+      const simp = fd.get('simp');
+      if (simp && simp !== enrich({ ...e, id: '__tmp' }).simp) o.simp = simp;
+      const c = calc();
+      if (S.people.some(p => Math.abs((c.shares[p.id] || 0) - (e.shares[p.id] || 0)) > 0.011)) o.shares = Object.fromEntries(S.people.map(p => [p.id, c.shares[p.id] || 0]));
+      if (fd.get('excluded')) o.excluded = true;
+      const fr = fromVal(fd); if (fr) o.from = fr;
+      setOverride(e.id, o); save(); render(); toast('Gasto guardado');
+      return;
+    }
     if (act === 'stoprec'){ if (!confirm(`¿Dejar de cargar "${rec.desc}" ${FREQ_LABEL[rec.freq]}? Lo ya cargado queda.`)) return; rec.stopped = true; save(); render(); toast('Listo, ya no se repite'); return; }
     if (act !== 'ok') return;
     const fd = new FormData(f);
@@ -4797,57 +4929,8 @@ function ensureFab(){
   b.hidden = !S.people.length || cloudBooting;
 }
 
-function editExpense(id){
-  if (!id || S.expenses.find(x => x.id === id)?.manual) return editAppExpense(id);
-  const isNew = !id;
-  const e = isNew ? { id: 'manual-' + Date.now(), origin: 'Manual', manual: true, date: new Date().toISOString().slice(0,10), desc:'', cat:'', cost:0, cur:'EUR', raw:{}, shares:{} } : S.expenses.find(x => x.id === id);
-  const en = enrich(e);
-  const ov = S.overrides[e.id] || {};
-  const dlg = $('#dlg');
-  dlg.innerHTML = `<form method="dialog">
-    <h3>${isNew ? 'Nuevo gasto manual' : 'Editar gasto'}</h3>
-    ${isNew || e.manual ? `
-      <div class="field"><label>Fecha</label><input type="date" name="date" value="${e.date}" required></div>
-      <div class="field"><label>Descripción</label><input name="desc" value="${esc(e.desc)}" required></div>
-      <div class="field"><label>Monto total</label><input type="number" step="0.01" name="cost" value="${e.cost||''}" required></div>
-      <div class="field"><label>Moneda</label><select name="cur">${Object.keys(S.rates).map(c=>`<option ${e.cur===c?'selected':''}>${c}</option>`).join('')}</select></div>`
-    : `<p><b>${esc(e.desc)}</b><br><span class="muted">${e.date} · ${esc(e.origin)} · ${e.cost} ${esc(e.cur)} · ${esc(e.cat||'sin categoría')}</span></p>`}
-    <div class="field"><label>Categoría</label><select name="simp">${S.simpCats.map(c=>`<option ${en.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-    ${!isNew && !e.manual ? fromBoxHtml(envChoices(), ov.from ? ov.from.pid + '|' + ov.from.id : '') : ''}
-    <div class="row">${S.people.map(p=>`<div class="field"><label>Parte de ${esc(p.name)} (${esc(e.cur)})</label><input type="number" step="0.01" name="sh_${p.id}" value="${en.shares[p.id] ?? ''}"></div>`).join('')}</div>
-    ${!isNew && !e.manual ? `<p class="small muted">Calculado desde Splitwise: ${S.people.map(p=>`${esc(p.name)} ${e.shares[p.id]??0}`).join(' · ')}</p>
-      <label class="small"><input type="checkbox" name="excluded" ${ov.excluded?'checked':''}> Excluir este gasto de los totales</label>` : ''}
-    <div class="row" style="margin-top:16px;justify-content:flex-end">
-      ${!isNew && (e.manual || S.overrides[e.id]) ? `<button class="btn danger" value="reset" formnovalidate>${e.manual?'Borrar gasto':'Volver a lo de Splitwise'}</button>`:''}
-      <button class="btn sec" value="cancel" formnovalidate>Cancelar</button>
-      <button class="btn" value="ok">Guardar</button>
-    </div></form>`;
-  dlg.showModal();
-  bindFromBox(dlg.querySelector('form'));
-  whenClosed(dlg, act => {
-    const f = dlg.querySelector('form');
-    if (act === 'reset'){
-      if (e.manual){ if (!confirm('¿Borrar este gasto manual?')) return; S.expenses = S.expenses.filter(x => x.id !== e.id); }
-      delete S.overrides[e.id]; save(); render(); return;
-    }
-    if (act !== 'ok') return;
-    const fd = new FormData(f);
-    const shares = Object.fromEntries(S.people.map(p => [p.id, parseFloat(fd.get('sh_'+p.id)) || 0]));
-    if (isNew || e.manual){
-      Object.assign(e, { date: fd.get('date'), desc: fd.get('desc'), cost: parseFloat(fd.get('cost'))||0, cur: fd.get('cur'), shares, cat: '' });
-      if (isNew) S.expenses.push(e);
-      const o = {}; o.simp = fd.get('simp'); setOverride(e.id, o);
-    } else {
-      const o = {};
-      if (fd.get('simp') !== enrich({ ...e, id:'__tmp' }).simp) o.simp = fd.get('simp');
-      if (S.people.some(p => r2(shares[p.id]) !== r2(e.shares[p.id] || 0))) o.shares = shares;
-      if (fd.get('excluded')) o.excluded = true;
-      const fr = fromVal(fd); if (fr) o.from = fr;
-      setOverride(e.id, o);
-    }
-    save(); render();
-  });
-}
+// gastos de la app y de Splitwise se editan con la misma pantalla
+function editExpense(id){ return editAppExpense(id); }
 
 /* Llama a fn(valorDelBoton) una sola vez cuando se cierra el diálogo.
    Escucha el submit del form (no solo "close", que algunos navegadores no disparan). */
@@ -6237,8 +6320,10 @@ function toggleAcctMenu(){
       ${dirHandle ? `<div class="small muted" style="margin-top:4px">${dirHandle.cloud ? '☁️' : '📁'} Carpeta: ${esc(dirHandle.name)}</div>` : ''}<div class="small muted" style="margin-top:4px">Versión de la app: ${APP_VERSION}</div></div>
     ${cloudValid() && dirHandle?.cloud ? '<button data-a="share">👥 Quién ve este hogar · Invitar</button>' : ''}
     ${cloudValid() ? '<button data-a="folder">📁 Abrir otro hogar</button><button data-a="new">🏠 Crear un hogar nuevo</button>' : '<button data-a="login">🔑 Entrar con Google</button>'}
+    <div class="acct-theme"><div class="small muted">Tema</div>${themePicker()}</div>
     <button data-a="out" class="danger-txt">↪ Cerrar sesión</button>`;
   document.body.appendChild(m);
+  bindThemePicker(m, () => { if (view === 'viajes' || view === 'planificar') render(); });
   m.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
     m.remove();
     if (b.dataset.a === 'folder') connectFolder();
