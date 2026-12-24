@@ -718,7 +718,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.13e';
+const APP_VERSION = '2026.12.21';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -1165,7 +1165,7 @@ function reviewActions(it, simpOpts){
 /* ---------- que redibujar no saque al usuario del campo que está editando ----------
    1) Si render() se llama dentro de un evento "change"/"input", se hace un instante después,
       cuando el foco ya pasó al campo siguiente; y después de redibujar se devuelve el foco a ese campo.
-   2) En los campos de fecha, el "change" llega con cada dígito del año (0002, 0020…): se espera a que
+   2) En los campos de fecha y de mes, el "change" llega con cada dígito del año (0002, 0020…): se espera a que
       el usuario salga del campo (o apriete Enter) para tomar el valor.
    3) Si llegan cambios de otra compu mientras se está escribiendo, se redibuja cuando se termine. */
 let renderQueued = false, renderPending = false;
@@ -1188,13 +1188,13 @@ function restoreFocus(sig){
 }
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.matches?.('input[type=date]') && document.activeElement === t && !t._commit){ e.stopImmediatePropagation(); t._dirty = true; }
+  if (t.matches?.('input[type=date], input[type=month]') && document.activeElement === t && !t._commit){ e.stopImmediatePropagation(); t._dirty = true; }
 }, true);
 document.addEventListener('blur', e => {
   const t = e.target;
-  if (t.matches?.('input[type=date]') && t._dirty){ t._dirty = false; t._commit = true; t.dispatchEvent(new Event('change', { bubbles: true })); t._commit = false; }
+  if (t.matches?.('input[type=date], input[type=month]') && t._dirty){ t._dirty = false; t._commit = true; t.dispatchEvent(new Event('change', { bubbles: true })); t._commit = false; }
 }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('input[type=date]')) e.target.blur(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('input[type=date], input[type=month]')) e.target.blur(); }, true);
 
 function render(){
   const ev = window.event;
@@ -6224,13 +6224,19 @@ async function syncData(){
       if (changedHere) S = merged;
       S.savedAt = Math.max(S.savedAt || 0, remote?.savedAt || 0);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch(e){}
-      if (!remote || !sameData(S, remote)){
+      // foto de lo que se escribe: si se sigue editando mientras se guarda, S cambia en el medio y la base
+      // tiene que ser lo que quedó en el archivo (si no, el archivo parece "viejo" y salta el aviso)
+      const snap = JSON.stringify(S, null, 1), write = !remote || !sameData(S, remote);
+      if (write){
         try { await dailyBackup(text); } catch(e){ if (e.login) throw e; console.warn('respaldo diario', e); }
-        const w = await fh.createWritable(); await w.write(JSON.stringify(S, null, 1)); await w.close();
+        const w = await fh.createWritable(); await w.write(snap); await w.close();
       }
       // la base queda en la memoria de ESTA pestaña (una copia, no una referencia): otra pestaña no la puede cambiar
-      syncBase = JSON.parse(JSON.stringify(S));
-      storeBase(S);
+      syncBase = JSON.parse(snap);
+      // si no hizo falta escribir, la base lleva la hora del archivo (si no, la próxima vez el archivo parece "viejo")
+      if (!write) syncBase.savedAt = remote.savedAt || 0;
+      storeBase(syncBase);
+      if (!sameData(S, syncBase)) dataSyncAgain = true;   // lo que se editó mientras se guardaba va en la próxima vuelta
       lastFileMod = (await fh.getFile()).lastModified; lastSync = Date.now();
       syncProblem = '';
       if (pendingBackups.length) flushBackups();
