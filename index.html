@@ -640,6 +640,8 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--accent);fo
 .home-sels select{width:100%}
 .qe-from{border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
 .qe-fromsel select{width:100%;margin:8px 0 4px}
+.qe-fromamt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0;font-size:13px}
+.qe-fromamt input{width:120px;font-size:16px;text-align:right}
 .qe-rec{background:var(--bg);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .qe-recwarn{color:var(--warn);margin:-4px 0 8px}
 .rec-list{display:flex;flex-direction:column}
@@ -718,7 +720,7 @@ kbd{font:inherit;font-size:11px;padding:0 5px;border-radius:4px;background:rgba(
 <script>
 'use strict';
 // versión de la app: cambiarla en cada publicación (la app avisa cuando la publicada es distinta de la abierta)
-const APP_VERSION = '2026.12.21';
+const APP_VERSION = '2026.12.25';
 /* =========================================================
    Estado y valores por defecto (cada hogar empieza vacío)
    ========================================================= */
@@ -2056,7 +2058,9 @@ function envExpUses(){
   for (const e of S.expenses){
     const fr = expFrom(e); if (!fr?.pid || !fr.id) continue;
     const en = enrich(e); if (en.excluded) continue;
-    const v = en.sharesEUR?.[fr.pid] || 0; if (!(v > 0.005)) continue;
+    // fr.v: cuánto salió de ahorros (en la moneda del gasto, de la parte de esa persona); sin fr.v, todo
+    const part = en.sharesEUR?.[fr.pid] || 0, k = en.cost ? (en.costEUR || 0) / en.cost : 1;
+    const v = fr.v > 0 ? Math.min(part, fr.v * k) : part; if (!(v > 0.005)) continue;
     out.push({ pid: fr.pid, id: fr.id, m: monthOf(en.date), cat: en.simp === 'Viajes' ? '' : en.simp, v, exp: e.id });
   }
   return out;
@@ -2065,14 +2069,32 @@ function envExpUses(){
 const envExpUsed = (pid, id, upTo, only) => envExpUses().filter(u => u.pid === pid && u.id === id && (only ? u.m === upTo : u.m <= upTo)).reduce((a, u) => a + u.v, 0);
 // apartados y metas (no viajes de Planificar) que se pueden elegir en "Pagado con"
 // "🐷 Pagado con ahorros": tilde al final del formulario; si se marca, aparece la lista de apartados y metas
-function fromBoxHtml(opts, cur){
+function fromBoxHtml(opts, cur, amt){
   if (!opts.length) return '';
   return `<div class="qe-from"><label class="check"><input type="checkbox" name="fromOn" ${cur ? 'checked' : ''}> 🐷 Pagado con ahorros</label>
     <div class="qe-fromsel" ${cur ? '' : 'hidden'}><select name="from">${opts.map(o => `<option value="${esc(o.pid + '|' + o.id)}" ${cur === o.pid + '|' + o.id ? 'selected' : ''}>${esc(o.name)}${S.people.length > 1 ? ' · ' + esc(personName(o.pid)) : ''}</option>`).join('')}</select>
-    <div class="small muted">No cuenta contra el mes: sale de lo que ya tenías.</div></div></div>`;
+    <label class="qe-fromamt"><span>Cuánto salió de ahorros</span><input type="number" name="fromAmt" step="0.01" min="0" inputmode="decimal" value="${amt > 0 ? amt : ''}" placeholder="todo"></label>
+    <div class="small muted qe-fromhint"></div></div></div>`;
 }
-function bindFromBox(f){ if (f.fromOn) f.fromOn.addEventListener('change', () => { f.querySelector('.qe-fromsel').hidden = !f.fromOn.checked; }); }
-const fromVal = fd => { if (!fd.get('fromOn') || !fd.get('from')) return null; const [pid, id] = String(fd.get('from')).split('|'); return { pid, id }; };
+// el monto de ahorros nunca pasa del total; lo que falta cuenta como gasto del mes
+function bindFromBox(f, costOf){
+  if (!f.fromOn) return;
+  const cost = () => costOf ? costOf() : r2(parseFloat(f.cost?.value) || 0);
+  const hint = () => {
+    const c = cost(), a = parseFloat(f.fromAmt.value);
+    if (a > c && c > 0) f.fromAmt.value = c;
+    const from = a > 0 ? Math.min(a, c) : c, rest = r2(c - from);
+    f.querySelector('.qe-fromhint').textContent = rest > 0.005 ? `Del mes: ${fmtMoney(rest)}. Eso sí cuenta como gasto de este mes.` : 'Todo sale de lo que ya tenías: no cuenta contra el mes.';
+  };
+  f.fromOn.addEventListener('change', () => { f.querySelector('.qe-fromsel').hidden = !f.fromOn.checked; hint(); });
+  f.fromAmt.addEventListener('input', hint); f.cost?.addEventListener('input', hint); hint();
+}
+const fmtMoney = n => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+const fromVal = (fd, cost) => {
+  if (!fd.get('fromOn') || !fd.get('from')) return null;
+  const [pid, id] = String(fd.get('from')).split('|'), a = r2(parseFloat(fd.get('fromAmt')) || 0);
+  return a > 0 && a < cost - 0.005 ? { pid, id, v: a } : { pid, id };
+};
 function envChoices(){
   const out = [];
   for (const p of S.people){
@@ -4343,7 +4365,7 @@ function renderGastos(main){
   <thead><tr><th>Fecha</th><th>Descripción <span style="font-weight:400">· quién pagó</span></th><th>Categoría</th><th>Origen</th><th class="num">Monto</th>${S.people.map(p=>`<th class="num">${esc(p.name)}</th>`).join('')}<th></th></tr></thead>
   <tbody>${list.slice(0,LIMIT).map(e => `<tr style="${e.excluded?'opacity:.5':''}">
     <td class="c-date">${e.date}</td>
-    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${expFrom(e)?' <span class="tag" title="Pagado con lo ahorrado: no cuenta contra el mes">🐷</span>':''}<span class="orig">${expPayer(e) || expOwner(e) ? avatarHtml(expPayer(e) || expOwner(e), 'av av-xs') : ''}${esc(expWhoLine(e))}</span></td>
+    <td class="desc c-desc">${esc(e.desc)} ${e.issue?'<span class="tag warn">sin asignar</span>':''}${e.manual?' <span class="tag">app</span>':''}${e.recur?' <span class="tag" title="Gasto programado">🔁</span>':''}${expFrom(e)?` <span class="tag" title="${expFrom(e).v ? esc(e.cur) + ' ' + expFrom(e).v + ' pagados con ahorros; el resto cuenta en el mes' : 'Pagado con lo ahorrado: no cuenta contra el mes'}">🐷${expFrom(e).v ? ' parte' : ''}</span>`:''}<span class="orig">${expPayer(e) || expOwner(e) ? avatarHtml(expPayer(e) || expOwner(e), 'av av-xs') : ''}${esc(expWhoLine(e))}</span></td>
     <td class="c-cat"><select data-id="${esc(e.id)}" class="simpSel">${S.simpCats.map(c=>`<option ${e.simp===c?'selected':''}>${esc(c)}</option>`).join('')}</select></td>
     <td class="muted c-orig">${esc(originLabel(e.origin))}</td>
     <td class="num c-amt">${e.cur==='EUR'?eur(e.cost):`${e.cost.toLocaleString('es-ES')} ${esc(e.cur)} <span class="muted small">(${eur(e.costEUR)})</span>`}</td>
@@ -4734,7 +4756,7 @@ function editAppExpense(id){
   const cats = S.simpCats.filter(c => !S.excludedCats.includes(c));
   const simp0 = en ? en.simp : '';
   const rec = e.recur && S.recur?.[e.recur] && !S.recur[e.recur].stopped ? S.recur[e.recur] : null;
-  const envOpts = envChoices(), fr0 = sw ? ov.from : e.from, from0 = fr0 ? fr0.pid + '|' + fr0.id : '';
+  const envOpts = envChoices(), fr0 = sw ? ov.from : e.from, from0 = fr0 ? fr0.pid + '|' + fr0.id : '', fromAmt0 = fr0?.v || 0;
   const dlg = $('#dlg');
   dlg.innerHTML = `<form method="dialog" class="qe" autocomplete="off">
     <h3>${isNew ? 'Nuevo gasto' : 'Editar gasto'}</h3>
@@ -4771,7 +4793,7 @@ function editAppExpense(id){
       <label class="check" style="margin-top:4px"><input type="checkbox" name="recAll" checked> Aplicar los cambios también a los próximos</label></div>`
     : `<div class="field"><label>Se repite</label>${pills('freq', [['', 'No'], ['month', 'Cada mes'], ['week', 'Cada semana'], ['year', 'Cada año']], '')}</div>
     <div class="small qe-recwarn" hidden>Ojo: este grupo todavía viene de Splitwise. Si también lo cargan allá, se va a contar dos veces.</div>`}
-    ${fromBoxHtml(envOpts, from0)}
+    ${fromBoxHtml(envOpts, from0, fromAmt0)}
     <div class="row" style="margin-top:12px;justify-content:flex-end">
       ${sw ? (S.overrides[e.id] ? '<button class="btn sec" value="reset" formnovalidate title="Deshace los cambios hechos acá">↺ Como en Splitwise</button>' : '')
         : !isNew ? '<button class="btn danger" value="del" formnovalidate>Borrar</button>' : ''}
@@ -4893,7 +4915,7 @@ function editAppExpense(id){
   };
   let st; f.desc.addEventListener('input', () => { clearTimeout(st); st = setTimeout(sugg, 150); });
   f.desc.addEventListener('change', sugg); f.grp.addEventListener('change', sugg);
-  bindFromBox(f);
+  bindFromBox(f, sw ? () => e.cost : null);
   // Enter en "qué fue" pasa al monto
   f.desc.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); sugBox.innerHTML = ''; f.cost.focus(); } });
   upd();
@@ -4908,7 +4930,7 @@ function editAppExpense(id){
       const c = calc();
       if (S.people.some(p => Math.abs((c.shares[p.id] || 0) - (e.shares[p.id] || 0)) > 0.011)) o.shares = Object.fromEntries(S.people.map(p => [p.id, c.shares[p.id] || 0]));
       if (fd.get('excluded')) o.excluded = true;
-      const fr = fromVal(fd); if (fr) o.from = fr;
+      const fr = fromVal(fd, e.cost); if (fr) o.from = fr;
       setOverride(e.id, o); save(); render(); toast('Gasto guardado');
       return;
     }
@@ -4925,7 +4947,7 @@ function editAppExpense(id){
     Object.assign(e, { origin: grp, date: fd.get('date'), desc: String(fd.get('desc')).trim(), cost, cur: fd.get('cur'), cat: '', paidBy, split, shares,
       raw: grp === PERSONAL ? {} : rawFromApp(paidBy, cost, shares), manual: true });
     if (pctSave) e.pct = pctSave; else delete e.pct;
-    const fr = fromVal(fd); if (fr) e.from = fr; else delete e.from;
+    const fr = fromVal(fd, cost); if (fr) e.from = fr; else delete e.from;
     if (isNew) S.expenses.push(e);
     const simp = fd.get('simp') || guessSimp(e.desc, grp) || (groupOf(grp)?.trip ? 'Viajes' : 'Otros');
     setOverride(e.id, { simp });
